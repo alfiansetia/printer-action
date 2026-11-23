@@ -608,7 +608,30 @@ impl eframe::App for App {
     }
 }
 
-fn main() -> eframe::Result<()> {
+fn main() {
+    // Aplikasi release memakai Windows subsystem tanpa console. Simpan error
+    // startup ke file agar kegagalan di PC pengguna tetap bisa didiagnosis.
+    let startup_log = std::env::temp_dir().join("printer-action-startup.log");
+    let panic_log = startup_log.clone();
+    std::panic::set_hook(Box::new(move |info| {
+        use std::io::Write;
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&panic_log)
+        {
+            let _ = writeln!(file, "PANIC: {info}");
+        }
+    }));
+
+    use std::io::Write;
+    if let Ok(mut file) = std::fs::File::create(&startup_log) {
+        let _ = writeln!(file, "Printer Action startup");
+        let _ = writeln!(file, "OS: {}", std::env::consts::OS);
+        let _ = writeln!(file, "Architecture: {}", std::env::consts::ARCH);
+        let _ = writeln!(file, "Executable: {:?}", std::env::current_exe());
+    }
+
     const ICON_SIZE: usize = 64;
     let icon = egui::IconData {
         rgba: icon::rgba(ICON_SIZE),
@@ -616,6 +639,7 @@ fn main() -> eframe::Result<()> {
         height: ICON_SIZE as u32,
     };
     let options = eframe::NativeOptions {
+        renderer: eframe::Renderer::Wgpu,
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([980.0, 760.0])
             .with_min_inner_size([820.0, 640.0])
@@ -624,9 +648,24 @@ fn main() -> eframe::Result<()> {
             .with_icon(icon),
         ..Default::default()
     };
-    eframe::run_native(
+    let result = eframe::run_native(
         "printer-action",
         options,
         Box::new(|cc| Ok(Box::new(App::new(cc)))),
-    )
+    );
+    if let Err(error) = result {
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&startup_log)
+        {
+            let _ = writeln!(file, "STARTUP ERROR: {error:?}");
+        }
+    } else if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&startup_log)
+    {
+        let _ = writeln!(file, "Application exited normally");
+    }
 }
