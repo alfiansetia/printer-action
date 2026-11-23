@@ -161,7 +161,8 @@ app tetap bisa dipakai via klik/tray, dan status tercatat di `%TEMP%\printer-act
 - **Klik kiri** = tampil/sembunyi window.
 - **Klik kanan** = menu: Tampilkan/Sembunyikan, Maju 1 baris, Mundur 1 baris, Form Feed, Keluar.
 - **Tombol X** window = sembunyi ke tray (app + hotkey tetap hidup).
-- **Keluar beneran** hanya via menu tray → Keluar.
+- **Keluar beneran** hanya via menu tray → Keluar; event ini menghentikan proses langsung meski jendela tersembunyi.
+- Polling tray berjalan di thread terpisah, dan mutex Windows mencegah lebih dari satu instance aplikasi berjalan.
 - Bila tray tidak didukung OS, app jalan normal tanpa tray (X = keluar).
 
 ## 6. Troubleshooting

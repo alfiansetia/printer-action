@@ -67,7 +67,7 @@ impl App {
         let has_hk = hk.is_some();
 
         // Tray: gagal build -> jalan tanpa tray.
-        let tr = match tray::AppTray::build() {
+        let tr = match tray::AppTray::build(_cc.egui_ctx.clone()) {
             Ok(t) => Some(t),
             Err(e) => {
                 eprintln!("tray build gagal: {e}");
@@ -211,6 +211,30 @@ impl App {
         self.do_send(printer::cmd_reverse_lines(n), &format!("Mundur-{}-baris", n));
     }
 
+    fn show_window(&mut self, ctx: &egui::Context) {
+        self.visible = true;
+        // Urutan penting: Visible dulu, lalu batalkan minimize,
+        // lalu minta fokus. Hanya Visible(true) saja sering tidak
+        // memunculkan window di build release (tetap hidden/minimized).
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        ctx.request_repaint();
+    }
+
+    fn hide_window(&mut self, ctx: &egui::Context) {
+        self.visible = false;
+        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+    }
+
+    fn toggle_window(&mut self, ctx: &egui::Context) {
+        if self.visible {
+            self.hide_window(ctx);
+        } else {
+            self.show_window(ctx);
+        }
+    }
+
     fn handle_external_events(&mut self, ctx: &egui::Context) {
         // 1) Hotkey global
         if self.hotkey_enabled {
@@ -221,29 +245,28 @@ impl App {
                         HotkeyAction::ReverseLine => self.act_rev_line(),
                         HotkeyAction::FormFeed => self.act_ff(),
                         HotkeyAction::ToggleWindow => {
-                            self.visible = !self.visible;
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(self.visible));
-                            if self.visible {
-                                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-                            }
+                            self.toggle_window(ctx);
                         }
                     }
                 }
             }
         }
         // 2) Tray menu / klik kiri
-        let (menus, left_click) = tray::AppTray::poll();
+        let (menus, left_click) = self
+            ._tray
+            .as_ref()
+            .map(tray::AppTray::poll)
+            .unwrap_or_default();
         for id in menus {
             match id.as_str() {
                 tray::MENU_FWD => self.act_fwd_line(),
                 tray::MENU_REV => self.act_rev_line(),
                 tray::MENU_FF => self.act_ff(),
                 tray::MENU_SHOW => {
-                    self.visible = !self.visible;
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(self.visible));
-                    if self.visible {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-                    }
+                    // Selalu tampilkan (bukan toggle) supaya klik
+                    // "Tampilkan" tidak mungkin salah arah menyembunyikan
+                    // saat flag visible desync dari kondisi window asli.
+                    self.show_window(ctx);
                 }
                 tray::MENU_QUIT => {
                     self.quit_requested = true;
@@ -253,11 +276,7 @@ impl App {
             }
         }
         if left_click {
-            self.visible = !self.visible;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(self.visible));
-            if self.visible {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-            }
+            self.toggle_window(ctx);
         }
     }
 }
@@ -267,9 +286,8 @@ impl eframe::App for App {
         // Sembunyikan ke tray saat klik X (bukan keluar), kecuali via menu Keluar.
         if ctx.input(|i| i.viewport().close_requested()) {
             if self._tray.is_some() && !self.quit_requested {
-                self.visible = false;
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+                self.hide_window(ctx);
                 self.push_log("Window disembunyikan ke tray. Klik ikon tray untuk tampil lagi.".to_string());
                 return;
             }
@@ -632,6 +650,30 @@ fn main() {
         let _ = writeln!(file, "Executable: {:?}", std::env::current_exe());
     }
 
+    // Cegah peluncuran proses kedua bila instance pertama masih tersembunyi
+    // di tray. Handle mutex dipertahankan sampai eframe selesai.
+    let _instance_mutex = match acquire_single_instance() {
+        Ok(Some(handle)) => handle,
+        Ok(None) => {
+            // Proses kedua: bangunkan window instance pertama (yang sedang
+            // hidden di tray) lalu keluar. Tanpa ini, user merasa "klik
+            // exe tidak tampil apa-apa" karena proses kedua langsung exit
+            // diam-diam sementara instance pertama tetap hidden.
+            wake_existing_instance();
+            return;
+        }
+        Err(error) => {
+            if let Ok(mut file) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&startup_log)
+            {
+                let _ = writeln!(file, "SINGLE INSTANCE ERROR: {error}");
+            }
+            return;
+        }
+    };
+
     const ICON_SIZE: usize = 64;
     let icon = egui::IconData {
         rgba: icon::rgba(ICON_SIZE),
@@ -668,4 +710,69 @@ fn main() {
     {
         let _ = writeln!(file, "Application exited normally");
     }
+}
+
+#[cfg(target_os = "windows")]
+struct InstanceMutex(windows::Win32::Foundation::HANDLE);
+
+#[cfg(target_os = "windows")]
+impl Drop for InstanceMutex {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = windows::Win32::Foundation::CloseHandle(self.0);
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn acquire_single_instance() -> Result<Option<InstanceMutex>, String> {
+    use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+    use windows::Win32::System::Threading::CreateMutexW;
+
+    let handle = unsafe {
+        CreateMutexW(
+            None,
+            false,
+            windows::core::w!("Local\\PrinterAction.DotMatrix.SingleInstance"),
+        )
+    }
+    .map_err(|e| format!("CreateMutexW: {e}"))?;
+
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        unsafe {
+            let _ = windows::Win32::Foundation::CloseHandle(handle);
+        }
+        Ok(None)
+    } else {
+        Ok(Some(InstanceMutex(handle)))
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn wake_existing_instance() {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
+    };
+    // Judul harus sama persis dengan ViewportBuilder::with_title().
+    const TITLE: &str = "Printer Action — Dot Matrix";
+    let title: Vec<u16> = TITLE.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        if let Ok(hwnd) = FindWindowW(None, windows::core::PCWSTR(title.as_ptr())) {
+            if !hwnd.0.is_null() {
+                // RESTORE memunculkan kembali window yang hidden/minimized,
+                // SHOW memastikan visible, lalu bawa ke depan.
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+                let _ = ShowWindow(hwnd, SW_SHOW);
+                let _ = SetForegroundWindow(hwnd);
+            }
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn wake_existing_instance() {}
+
+#[cfg(not(target_os = "windows"))]
+fn acquire_single_instance() -> Result<Option<()>, String> {
+    Ok(Some(()))
 }

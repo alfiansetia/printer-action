@@ -2,6 +2,8 @@
 //! Aturan AI: label menu & ID stabil, lihat `ai/HOTKEY_TRAY.md`.
 //! Ikon diambil dari `crate::icon` (sama dengan ikon window & exe).
 
+use std::sync::mpsc::{self, Receiver};
+use std::time::Duration;
 use tray_icon::{
     menu::{Menu, MenuEvent, MenuItem},
     TrayIcon, TrayIconBuilder, TrayIconEvent,
@@ -26,6 +28,12 @@ pub struct AppTray {
     pub item_ff: MenuItem,
     #[allow(dead_code)]
     pub item_quit: MenuItem,
+    events: Receiver<TrayAction>,
+}
+
+enum TrayAction {
+    Menu(String),
+    LeftClick,
 }
 
 fn make_icon() -> tray_icon::Icon {
@@ -35,17 +43,15 @@ fn make_icon() -> tray_icon::Icon {
 }
 
 impl AppTray {
-    pub fn build() -> Result<Self, String> {
+    pub fn build(ctx: egui::Context) -> Result<Self, String> {
         let menu = Menu::new();
         let item_show = MenuItem::with_id(MENU_SHOW, "Tampilkan / Sembunyikan", true, None);
         let item_fwd = MenuItem::with_id(MENU_FWD, "Maju 1 baris (LF)", true, None);
         let item_rev = MenuItem::with_id(MENU_REV, "Mundur 1 baris (ESC j)", true, None);
         let item_ff = MenuItem::with_id(MENU_FF, "Form Feed (FF)", true, None);
         let item_quit = MenuItem::with_id(MENU_QUIT, "Keluar", true, None);
-        menu.append_items(&[
-            &item_show, &item_fwd, &item_rev, &item_ff, &item_quit,
-        ])
-        .map_err(|e| format!("tray menu: {e}"))?;
+        menu.append_items(&[&item_show, &item_fwd, &item_rev, &item_ff, &item_quit])
+            .map_err(|e| format!("tray menu: {e}"))?;
 
         let icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
@@ -54,6 +60,42 @@ impl AppTray {
             .build()
             .map_err(|e| format!("tray build: {e}"))?;
 
+        // Window tersembunyi ke tray bisa berhenti menerima repaint. Poll event
+        // tray di thread terpisah, lalu minta egui repaint supaya menu Keluar
+        // tetap diproses meskipun jendela tidak terlihat.
+        let (tx, events) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("printer-action-tray-events".to_string())
+            .spawn(move || loop {
+                while let Ok(ev) = MenuEvent::receiver().try_recv() {
+                    if ev.id.0 == MENU_QUIT {
+                        // Keluar tidak bergantung pada repaint jendela. Ini
+                        // penting karena jendela bisa tersembunyi di tray.
+                        std::process::exit(0);
+                    }
+                    if tx.send(TrayAction::Menu(ev.id.0.clone())).is_err() {
+                        return;
+                    }
+                    ctx.request_repaint();
+                }
+                while let Ok(ev) = TrayIconEvent::receiver().try_recv() {
+                    if matches!(
+                        ev,
+                        TrayIconEvent::Click {
+                            button: tray_icon::MouseButton::Left,
+                            ..
+                        }
+                    ) {
+                        if tx.send(TrayAction::LeftClick).is_err() {
+                            return;
+                        }
+                        ctx.request_repaint();
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            })
+            .map_err(|e| format!("tray event thread: {e}"))?;
+
         Ok(Self {
             icon,
             item_show,
@@ -61,24 +103,19 @@ impl AppTray {
             item_rev,
             item_ff,
             item_quit,
+            events,
         })
     }
 
     /// Poll event tray. Kembalikan string ID menu yang diklik (jika ada)
     /// dan apakah ikon di-klik-kiri.
-    pub fn poll() -> (Vec<String>, bool) {
+    pub fn poll(&self) -> (Vec<String>, bool) {
         let mut menus = Vec::new();
-        while let Ok(ev) = MenuEvent::receiver().try_recv() {
-            menus.push(ev.id.0.clone());
-        }
         let mut left_click = false;
-        while let Ok(ev) = TrayIconEvent::receiver().try_recv() {
-            if let TrayIconEvent::Click {
-                button: tray_icon::MouseButton::Left,
-                ..
-            } = ev
-            {
-                left_click = true;
+        while let Ok(ev) = self.events.try_recv() {
+            match ev {
+                TrayAction::Menu(id) => menus.push(id),
+                TrayAction::LeftClick => left_click = true,
             }
         }
         (menus, left_click)
