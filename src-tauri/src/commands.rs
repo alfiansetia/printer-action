@@ -162,6 +162,7 @@ pub fn set_selection(
             "manual" => Selection::Manual(name),
             _ => Selection::None,
         };
+        AppState::save_settings(&inner);
     }
     crate::tray::refresh_tray(&app);
     get_ui_state(app, state)
@@ -169,17 +170,23 @@ pub fn set_selection(
 
 #[tauri::command]
 pub fn set_mm(state: State<AppState>, mm: f32) {
-    state.inner.lock().unwrap().mm = mm.clamp(0.5, 200.0);
+    let mut inner = state.inner.lock().unwrap();
+    inner.mm = mm.clamp(0.5, 200.0);
+    AppState::save_settings(&inner);
 }
 
 #[tauri::command]
 pub fn set_n_lines(state: State<AppState>, n: u32) {
-    state.inner.lock().unwrap().n_lines = n.clamp(1, 200);
+    let mut inner = state.inner.lock().unwrap();
+    inner.n_lines = n.clamp(1, 200);
+    AppState::save_settings(&inner);
 }
 
 #[tauri::command]
 pub fn set_hotkey_enabled(state: State<AppState>, enabled: bool) {
-    state.inner.lock().unwrap().hotkey_enabled = enabled;
+    let mut inner = state.inner.lock().unwrap();
+    inner.hotkey_enabled = enabled;
+    AppState::save_settings(&inner);
 }
 
 /// Jalankan aksi kertas memakai pilihan backend (headless-safe).

@@ -53,7 +53,9 @@ npm run tauri build  # vite build + cargo release + bundler
 
 Catatan: `bundle.targets` di `src-tauri/tauri.conf.json` = `"all"` (NSIS + MSI + dll). Ubah ke `"nsis"` saja bila hanya butuh satu jenis agar build lebih cepat. Folder `target/` dan `dist/` tidak di-commit (lihat `.gitignore`).
 
-Data runtime: riwayat aksi di `%TEMP%\printer-action.log`, log startup/panic di `%TEMP%\printer-action-startup.log`.
+Data runtime: pilihan printer, mm, jumlah baris, dan hotkey tersimpan otomatis di
+`%APPDATA%\PrinterAction\settings.json` (selamat dari restart); riwayat aksi di
+`%TEMP%\printer-action.log`, log startup/panic di `%TEMP%\printer-action-startup.log`.
 
 Utilitas lain: `python scripts/gen_icons.py` (regenerasi ikon dari `src-tauri`),
 `cargo test` di `src-tauri` (unit test ESC/P + klasifikasi status).
