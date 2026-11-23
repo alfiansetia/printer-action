@@ -2,6 +2,97 @@
 
 .printer-pick { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 
+/* --- Beranda (redesign): 1 kartu status + grid kartu aksi --- */
+
+.home-status { margin-bottom: var(--space-4); }
+
+.home-printer-head { display: flex; align-items: center; gap: var(--space-3); }
+
+.home-picon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.home-picon.is-off { background: var(--surface-2); color: var(--text-weak); }
+
+.home-printer-meta { flex: 1; min-width: 0; }
+
+.home-name-row { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+
+.home-printer-name { font-weight: 700; font-size: 15px; }
+
+.home-printer-detail { font-size: 12.5px; color: var(--text-weak); margin-top: 2px; }
+
+.home-pick {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.home-pick select { flex: 1; min-width: 200px; }
+
+.home-manual {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-2);
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-weak);
+  cursor: pointer;
+}
+.home-manual input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); }
+.home-manual input[type="text"] { flex: 1; min-width: 180px; }
+
+.home-lock {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-3);
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+.home-lock svg { flex: none; }
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: var(--space-3);
+}
+
+.home-card h2 {
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.home-card h2 svg { color: var(--accent); }
+
+.home-card .btn-big { flex: 1 1 120px; min-width: 0; }
+.home-card .btn-row { margin-top: var(--space-2); }
+
+.home-span { grid-column: 1 / -1; }
+
+.home-num { width: 96px; }
+.home-step { font-size: 12px; color: var(--text-weak); align-self: center; }
+
+.home-status-line { margin-top: var(--space-3); min-height: 0; }
+.home-status-line .status-line { margin-top: 0; }
+
+.home-foot { margin-top: var(--space-4); }
+
 .printer-summary {
   display: flex;
   gap: var(--space-3);
