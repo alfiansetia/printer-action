@@ -24,13 +24,36 @@ UI web modern (terang/gelap otomatis), backend tetap Rust.
   otomatis menangani bila belum ada)
 - Untuk dev: Node.js 20+ dan Rust stable + MSVC build tools
 
-## Perintah
+## Menjalankan dev
 
 ```powershell
 npm install          # sekali saja
-npm run tauri dev    # dev + hot-reload
-npm run tauri build  # release + installer (MSI + NSIS di src-tauri/target/release/bundle)
+npm run tauri dev    # Vite di :1420 + binary debug + hot-reload frontend
 ```
+
+- Syarat: Node.js 20+, Rust stable + MSVC build tools, WebView2 (bawaan Windows 10/11 baru).
+- Compile pertama lama (menit) karena `cargo` mengunduh + mengompilasi dependensi; compile berikutnya cepat (incremental).
+- `vite.config.ts` sengaja mengabaikan `src-tauri/**` dari file-watcher — kalau tidak, Vite crash `EBUSY` karena exe hasil compile di-lock Windows saat di-watch.
+- Izin frontend (invoke command, dengar event, drag widget) didaftarkan di `src-tauri/capabilities/default.json` dan **tertanam di binary saat compile** — setelah mengubahnya, restart `tauri dev` agar binary ke-build ulang.
+
+## Build release
+
+```powershell
+npm run tauri build  # vite build + cargo release + bundler
+```
+
+### Letak hasil build
+
+| Jenis | Path | Keterangan |
+|---|---|---|
+| Portable (exe mentah) | `src-tauri\target\release\printer-action-tauri.exe` | Tanpa installer, langsung jalan; butuh WebView2 terinstal di PC target |
+| Installer NSIS | `src-tauri\target\release\bundle\nsis\*.exe` | Setup wizard (pilih bahasa, shortcut, uninstaller) |
+| MSI | `src-tauri\target\release\bundle\msi\*.msi` | Installer untuk deployment enterprise/GPO |
+| Debug (dev) | `src-tauri\target\debug\printer-action-tauri.exe` | Hasil `tauri dev`; jangan disebar |
+
+Catatan: `bundle.targets` di `src-tauri/tauri.conf.json` = `"all"` (NSIS + MSI + dll). Ubah ke `"nsis"` saja bila hanya butuh satu jenis agar build lebih cepat. Folder `target/` dan `dist/` tidak di-commit (lihat `.gitignore`).
+
+Data runtime: riwayat aksi di `%TEMP%\printer-action.log`, log startup/panic di `%TEMP%\printer-action-startup.log`.
 
 Utilitas lain: `python scripts/gen_icons.py` (regenerasi ikon dari `src-tauri`),
 `cargo test` di `src-tauri` (unit test ESC/P + klasifikasi status).

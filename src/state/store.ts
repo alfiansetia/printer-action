@@ -4,6 +4,7 @@
 
 import {
   api,
+  canPrintTarget,
   selKind,
   selName,
   type HotkeyDto,
@@ -48,6 +49,7 @@ class Store {
   private state: StoreState = { ...initial };
   private listeners = new Set<Listener>();
   private paperUnlisten: (() => void) | null = null;
+  private miniUnlisten: (() => void) | null = null;
 
   subscribe(fn: Listener): () => void {
     this.listeners.add(fn);
@@ -93,6 +95,14 @@ class Store {
         void this.refreshPrinters();
       });
     }
+    // Sinkron 2 arah: tray / hotkey / tombol di mini mengubah visibilitas
+    // lewat backend → event ini yang mengupdate Pengaturan. Tanpa invoke
+    // ulang (cukup set state) agar tidak loop.
+    if (!this.miniUnlisten) {
+      this.miniUnlisten = await api.onMiniChanged((v) => {
+        this.set({ miniVisible: v });
+      });
+    }
   }
 
   async refreshPrinters(): Promise<void> {
@@ -127,6 +137,11 @@ class Store {
 
   manualActive(): boolean {
     return selKind(this.state.selection) === "manual";
+  }
+
+  /** Tombol aksi dikunci bila printer offline / belum dipilih. */
+  canPrint(): boolean {
+    return canPrintTarget(this.state.selection, this.state.printers);
   }
 
   selectedName(): string {

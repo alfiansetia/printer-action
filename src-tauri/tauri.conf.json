@@ -17,7 +17,8 @@
         "width": 1000,
         "height": 760,
         "minWidth": 860,
-        "minHeight": 640
+        "minHeight": 640,
+        "visible": false
       },
       {
         "label": "mini",
@@ -33,7 +34,7 @@
         "transparent": true,
         "alwaysOnTop": true,
         "skipTaskbar": true,
-        "visible": false,
+        "visible": true,
         "focus": false,
         "resizable": false
       }

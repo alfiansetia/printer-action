@@ -2,7 +2,6 @@
  * Halaman dirender oleh modul views/*; shell hanya menyediakan
  * slot konten + tema + toast + daftar printer ringkas. */
 
-import { api } from "../api/backend";
 import { store } from "../state/store";
 import { el } from "../ui/components";
 import { icon, type IconName } from "../ui/icons";
@@ -97,8 +96,5 @@ export function bootShell(mount: HTMLElement): void {
   });
 
   void store.load();
-  void api.onMiniChanged(() => {
-    /* mini window hidup di window terpisah; tidak ada yang perlu di sini */
-  });
   renderPage();
 }

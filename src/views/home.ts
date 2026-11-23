@@ -60,7 +60,7 @@ function printerPicker(): HTMLElement {
       wrap.appendChild(printerSummaryCard(p));
       if (!p.isReady) {
         const note = el("div", { class: "small weak" });
-        note.textContent = `${p.statusText} — tombol tetap bisa diklik, tapi job akan antre sampai printer ready.`;
+        note.textContent = `${p.statusText} — tombol aksi dikunci sampai printer READY.`;
         wrap.appendChild(note);
       }
     }
@@ -92,6 +92,7 @@ function printerPicker(): HTMLElement {
 function quickActions(): HTMLElement {
   const wrap = el("div");
   wrap.appendChild(sectionHeader("up", "Aksi cepat"));
+  const locked = !store.canPrint();
   const row = el("div", { class: "btn-row" });
   const defs: { icon: "up" | "down" | "eject"; label: string; hint: string; act: PaperAction }[] = [
     { icon: "up", label: "Maju 1 baris", hint: "LF  (Ctrl+Alt+Up)", act: "fwd_line" },
@@ -99,12 +100,22 @@ function quickActions(): HTMLElement {
     { icon: "eject", label: "Form Feed", hint: "Eject  (Ctrl+Alt+Right)", act: "ff" },
   ];
   for (const d of defs) {
-    row.appendChild(
-      actionButton({ icon: d.icon, label: d.label, hint: d.hint, primary: true, onClick: () => void store.doPaper(d.act) }),
-    );
+    const b = actionButton({ icon: d.icon, label: d.label, hint: d.hint, primary: true, onClick: () => void store.doPaper(d.act) }) as HTMLButtonElement;
+    if (locked) {
+      b.disabled = true;
+      b.title = "Terkunci: printer offline / belum dipilih";
+    }
+    row.appendChild(b);
   }
   wrap.appendChild(row);
+  if (locked) wrap.appendChild(lockedNote());
   return wrap;
+}
+
+function lockedNote(): HTMLElement {
+  const note = el("div", { class: "small weak" });
+  note.textContent = "Terkunci: printer offline / belum dipilih — tombol aktif lagi saat printer READY.";
+  return note;
 }
 
 function microFeed(): HTMLElement {
@@ -126,11 +137,19 @@ function microFeed(): HTMLElement {
   wrap.appendChild(row);
 
   const btns = el("div", { class: "btn-row" });
-  btns.append(
-    actionButton({ icon: "up", label: `Maju ${s.mm} mm`, hint: "ESC J", onClick: () => void store.doPaper("fwd_mm") }),
-    actionButton({ icon: "down", label: `Mundur ${s.mm} mm`, hint: "ESC j", onClick: () => void store.doPaper("rev_mm") }),
-  );
+  const locked = !store.canPrint();
+  const lockTitle = "Terkunci: printer offline / belum dipilih";
+  const bu = actionButton({ icon: "up", label: `Maju ${s.mm} mm`, hint: "ESC J", onClick: () => void store.doPaper("fwd_mm") }) as HTMLButtonElement;
+  const bd = actionButton({ icon: "down", label: `Mundur ${s.mm} mm`, hint: "ESC j", onClick: () => void store.doPaper("rev_mm") }) as HTMLButtonElement;
+  if (locked) {
+    bu.disabled = true;
+    bu.title = lockTitle;
+    bd.disabled = true;
+    bd.title = lockTitle;
+  }
+  btns.append(bu, bd);
   wrap.appendChild(btns);
+  if (locked) wrap.appendChild(lockedNote());
   return wrap;
 }
 
@@ -153,8 +172,16 @@ function multiLine(): HTMLElement {
   const b2 = el("button", { class: "btn" }) as HTMLButtonElement;
   b2.textContent = `Mundur ${s.nLines} baris`;
   b2.addEventListener("click", () => void store.doPaper("rev_n"));
+  const locked = !store.canPrint();
+  if (locked) {
+    b1.disabled = true;
+    b1.title = "Terkunci: printer offline / belum dipilih";
+    b2.disabled = true;
+    b2.title = "Terkunci: printer offline / belum dipilih";
+  }
   row.append(inp, b1, b2);
   wrap.appendChild(row);
+  if (locked) wrap.appendChild(lockedNote());
   return wrap;
 }
 
@@ -201,5 +228,11 @@ export function renderHome(root: HTMLElement): () => void {
   foot.textContent =
     "Catatan LX-310: Mundur (ESC j) hanya jalan di mode Tractor (kertas continuous), tidak jalan di mode Friction. Itu batasan firmware Epson, bukan bug app.";
   root.append(el("hr", { class: "hr" }), foot);
-  return () => {};
+
+  // Pantau status live: kunci/buka tombol saat printer offline ↔ READY.
+  // renderPage memanggil cleanup tiap render ulang, jadi tidak bocor.
+  const timer = window.setInterval(() => {
+    if (document.activeElement?.tagName !== "INPUT") void store.refreshPrinters();
+  }, 3000);
+  return () => window.clearInterval(timer);
 }

@@ -81,7 +81,8 @@ export function renderSettings(root: HTMLElement): () => void {
   root.appendChild(sectionHeader("tray", "Jendela & tray"));
   const info = el("div", { class: "small weak" });
   info.textContent =
-    "Tombol X menyembunyikan aplikasi ke tray. Widget melayang bisa diaktifkan dari menu tray atau Ctrl+Alt+M.";
+    "Saat dibuka hanya widget melayang yang tampil; window utama ada di tray. " +
+    "Tombol X menyembunyikan window utama ke tray. Widget bisa diaktifkan dari menu tray atau Ctrl+Alt+M.";
   root.appendChild(info);
   const miniBtn = el("button", { class: "btn" }) as HTMLButtonElement;
   miniBtn.textContent = s.miniVisible ? "Tutup widget melayang" : "Buka widget melayang";

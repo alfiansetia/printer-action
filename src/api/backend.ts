@@ -62,6 +62,19 @@ export function selName(sel: Selection): string {
   return "named" in sel ? sel.named : sel.manual;
 }
 
+/** Boleh kirim aksi kertas? false bila belum pilih / nama kosong /
+ * printer terdaftar tapi tidak READY (offline/kertas habis/error).
+ * Manual yang tak terdaftar di Windows tetap diizinkan (blind send,
+ * fallback saat daftar kosong) — backend yang menolak bila gagal kirim. */
+export function canPrintTarget(sel: Selection, printers: PrinterDto[]): boolean {
+  if (sel === "none") return false;
+  const name = selName(sel).trim();
+  if (!name) return false;
+  const found = printers.find((p) => p.name.toLowerCase() === name.toLowerCase());
+  if (!found) return selKind(sel) === "manual";
+  return found.isReady;
+}
+
 export const api = {
   listPrinters(): Promise<PrinterDto[]> {
     return invoke("list_printers");

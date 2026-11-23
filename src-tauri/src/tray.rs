@@ -22,6 +22,9 @@ pub const ID_QUIT: &str = "tray_quit";
 /// Handle yang harus hidup selama app jalan (untuk update teks/tooltip).
 pub struct TrayHandles {
     pub info: MenuItem<tauri::Wry>,
+    pub fwd: MenuItem<tauri::Wry>,
+    pub rev: MenuItem<tauri::Wry>,
+    pub ff: MenuItem<tauri::Wry>,
     pub tray: TrayIcon<tauri::Wry>,
 }
 
@@ -73,7 +76,13 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         })
         .build(app)?;
 
-    app.manage(TrayHandles { info, tray });
+    app.manage(TrayHandles {
+        info,
+        fwd,
+        rev,
+        ff,
+        tray,
+    });
     Ok(())
 }
 
@@ -99,9 +108,9 @@ fn handle_menu(app: &AppHandle, id: &str) {
     }
 }
 
-/// Tampilkan jendela penuh (sekaligus matikan mini).
+/// Tampilkan jendela penuh. Independen dari mini: mini tidak diubah,
+/// sehingga keduanya bisa tampil bersamaan (mini default terbuka).
 pub fn show_main(app: &AppHandle) {
-    set_mini(app, false);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -127,13 +136,14 @@ pub fn toggle_main(app: &AppHandle) {
     }
 }
 
-/// Tampilkan/sembunyikan widget mini. Saat mini tampil, utama disembunyikan.
+/// Tampilkan/sembunyikan widget mini. Independen dari window utama:
+/// tidak menyembunyikan/menampilkan main, hanya emit `mini-changed`
+/// agar halaman Pengaturan selalu sinkron (tray/hotkey/tombol sama).
 pub fn set_mini(app: &AppHandle, visible: bool) {
     if let Some(w) = app.get_webview_window("mini") {
         if visible {
             let _ = w.show();
             let _ = w.set_focus();
-            hide_main(app);
         } else {
             let _ = w.hide();
         }
@@ -150,14 +160,42 @@ pub fn toggle_mini(app: &AppHandle) {
 }
 
 /// Sinkron teks baris info printer + tooltip dari state + status live.
+/// Item Maju/Mundur/Feed dikunci (disabled) bila printer offline /
+/// belum dipilih — selaras dengan Beranda & widget mini.
 pub fn refresh_tray(app: &AppHandle) {
     let (short, detail) = current_printer_text(app);
+    let can = can_print_now(app);
     let handles = app.state::<TrayHandles>();
     // `&` = mnemonic di teks menu → escape.
     let _ = handles.info.set_text(format!("Printer: {}", detail.replace('&', "&&")));
     let _ = handles
         .tray
         .set_tooltip(Some(format!("Printer Action — {short}")));
+    let _ = handles.fwd.set_enabled(can);
+    let _ = handles.rev.set_enabled(can);
+    let _ = handles.ff.set_enabled(can);
+}
+
+/// Boleh kirim aksi kertas? Cerminan `canPrintTarget` di frontend:
+/// false bila belum pilih / printer terdaftar tapi tak READY.
+/// Manual yang tak terdaftar tetap diizinkan (blind send).
+fn can_print_now(app: &AppHandle) -> bool {
+    let sel = app.state::<AppState>().inner.lock().unwrap().selection.clone();
+    let target = match &sel {
+        Selection::Named(n) => n.clone(),
+        Selection::Manual(n) => n.trim().to_string(),
+        Selection::None => String::new(),
+    };
+    if target.trim().is_empty() {
+        return false;
+    }
+    match crate::printer::list_printers_detailed()
+        .into_iter()
+        .find(|p| p.name.eq_ignore_ascii_case(&target))
+    {
+        Some(p) => p.is_ready(),
+        None => matches!(sel, Selection::Manual(_)),
+    }
 }
 
 fn current_printer_text(app: &AppHandle) -> (String, String) {

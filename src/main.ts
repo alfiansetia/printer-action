@@ -8,6 +8,9 @@ import "./styles/views.css";
 
 import { bootShell } from "./app/shell";
 
+// Matikan menu klik kanan (Inspect dkk) di seluruh window utama.
+window.addEventListener("contextmenu", (e) => e.preventDefault());
+
 const mount = document.getElementById("app");
 if (!mount) throw new Error("#app tidak ditemukan");
 bootShell(mount);

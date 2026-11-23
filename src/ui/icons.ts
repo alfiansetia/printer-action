@@ -19,6 +19,7 @@ export type IconName =
   | "x"
   | "expand"
   | "keyboard"
+  | "grip"
   | "tray";
 
 const PATHS: Record<IconName, string> = {
@@ -42,6 +43,7 @@ const PATHS: Record<IconName, string> = {
   keyboard:
     '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   tray: '<rect x="2" y="4" width="20" height="12" rx="2"/><path d="M2 16l4-6h12l4 6"/>',
+  grip: '<circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none"/>',
 };
 
 export function icon(name: IconName, size = 18): string {

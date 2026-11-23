@@ -14,11 +14,11 @@ Frontend tidak boleh mengakses printer/OS langsung — semua lewat bridge
 | `set_mm` | `mm: number` | — | clamp 0.5–200 |
 | `set_n_lines` | `n: number` | — | clamp 1–200 |
 | `set_hotkey_enabled` | `enabled: boolean` | — | gate hotkey global |
-| `paper` | `action: PaperAction` | `PaperResult` | pakai selection backend (headless-safe) |
+| `paper` | `action: PaperAction` | `PaperResult` | pakai selection backend (headless-safe); ditolak bila printer tak READY |
 | `auto_select` | — | `UiState` | pilih otomatis sekali (dot-matrix → default → pertama) |
 | `get_log` | — | `string` | 500 baris terakhir, urutan lama→baru |
-| `show_main` | — | — | tampilkan jendela penuh + matikan mini |
-| `set_mini` | `visible: boolean` | — | tampil/sembunyi widget |
+| `show_main` | — | — | tampilkan jendela penuh (mini tidak diubah) |
+| `set_mini` | `visible: boolean` | — | tampil/sembunyi widget + emit `mini-changed` |
 
 `PaperAction = fwd_line | rev_line | ff | fwd_mm | rev_mm | fwd_n | rev_n`
 
@@ -27,7 +27,8 @@ jobs, kind (ready|busy|paused|offline|paper|error), isReady, isDefault`
 (camelCase — serde `rename_all`).
 
 `Selection` (Rust externally tagged): `{ named: string } | { manual: string } | "none"`.
-Helper `selKind()` / `selName()` di `backend.ts`.
+Helper `selKind()` / `selName()` / `canPrintTarget()` di `backend.ts`
+(false bila belum pilih / printer tak READY — kunci tombol di semua UI).
 
 ## Events (backend → frontend)
 

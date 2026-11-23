@@ -169,6 +169,20 @@ pub fn paper(
     if name.trim().is_empty() {
         return Err("Pilih / isi nama printer dulu.".to_string());
     }
+    // Kunci pengaman lapis backend: printer terdaftar tapi tak READY
+    // (offline / kertas habis / error) langsung ditolak di sini, sehingga
+    // tray, hotkey global, dan mini yang datanya basi tetap tidak bisa kirim.
+    // Mode manual yang namanya tak terdaftar tetap dicoba (blind send).
+    if let Some(info) = printer::list_printers_detailed()
+        .into_iter()
+        .find(|p| p.name == name)
+    {
+        if !info.is_ready() {
+            let message = format!("Terkunci: printer tidak siap ({}).", info.status_text());
+            push_log(&format!("[KUNCI] {name} status {} — aksi {action} ditolak", info.status_text()));
+            return Err(message);
+        }
+    }
     let (bytes, label) = match action.as_str() {
         "fwd_line" => (printer::cmd_line_feed(), "Maju-1-baris (LF)".to_string()),
         "rev_line" => (

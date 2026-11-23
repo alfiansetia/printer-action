@@ -99,6 +99,15 @@ pub fn run() {
         .setup(|app| {
             tray::build_tray(app.handle())?;
             tray::refresh_tray(app.handle());
+            // Default saat dibuka: hanya widget melayang yang tampil.
+            // Window utama ngumpet (mulai hidden + pastikan hidden),
+            // dibuka lewat tray / expand di mini / Ctrl+Alt+H.
+            if let Some(main) = app.get_webview_window("main") {
+                let _ = main.hide();
+            }
+            if let Some(mini) = app.get_webview_window("mini") {
+                let _ = mini.show();
+            }
             // Tombol X = sembunyi ke tray (bukan keluar).
             if let Some(main) = app.get_webview_window("main") {
                 let handle = app.handle().clone();

@@ -1,1 +1,1 @@
-{}
+{"default":{"identifier":"default","description":"Izin frontend: panggil command backend, dengar event, drag widget mini.","local":true,"windows":["main","mini"],"permissions":["core:default","core:event:allow-listen","core:event:allow-unlisten","core:window:allow-start-dragging"]}}
