@@ -15,7 +15,7 @@ plus **global hotkey** dan **tray icon**.
 - Tombol aksi: Maju 1 baris (LF), Mundur 1 baris (ESC j), Form Feed (FF),
   Micro-feed presisi mm (ESC J / ESC j berlapis), Multi-baris 1–200.
 - **Global hotkey** (jalan walau window tidak fokus, bisa on/off dari UI).
-- **Tray icon**: klik kiri = tampil/sembunyi, klik kanan = menu Maju/Mundur/FF/Keluar.
+- **Tray icon**: klik kiri = tampilkan window, klik kanan = menu Maju/Mundur/FF/Keluar.
   Tombol `X` = sembunyi ke tray (bukan keluar).
 - Ikon Phosphor di semua tombol/label status. Tidak ada emoji.
 - UI bergaya Settings dengan navigasi dan daftar printer di sidebar kiri, serta halaman Beranda, Pengaturan, dan Log aktivitas.
@@ -158,8 +158,8 @@ app tetap bisa dipakai via klik/tray, dan status tercatat di `%TEMP%\printer-act
 ### 5.4 Tray icon
 
 - Ikon biru-putih (gambar kertas) muncul di system tray saat app jalan.
-- **Klik kiri** = tampil/sembunyi window.
-- **Klik kanan** = menu: Tampilkan/Sembunyikan, Maju 1 baris, Mundur 1 baris, Form Feed, Keluar.
+- **Klik kiri** = tampilkan window (selalu tampil, bukan toggle).
+- **Klik kanan** = menu: Tampilkan window, Maju 1 baris, Mundur 1 baris, Form Feed, Keluar.
 - **Tombol X** window = sembunyi ke tray (app + hotkey tetap hidup).
 - **Keluar beneran** hanya via menu tray → Keluar; event ini menghentikan proses langsung meski jendela tersembunyi.
 - Polling tray berjalan di thread terpisah, dan mutex Windows mencegah lebih dari satu instance aplikasi berjalan.

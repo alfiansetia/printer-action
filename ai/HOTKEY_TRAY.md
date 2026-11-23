@@ -23,13 +23,13 @@
 
 | ID | Label | Efek |
 |---|---|---|
-| `tray_show` | Tampilkan / Sembunyikan | toggle `ViewportCommand::Visible` + `Focus` |
+| `tray_show` | Tampilkan window | selalu tampilkan: `ViewportCommand::Visible(true)` + `Minimized(false)` + `Focus` + Win32 `ShowWindow` langsung |
 | `tray_fwd` | Maju 1 baris (LF) | sama dengan tombol GUI |
 | `tray_rev` | Mundur 1 baris (ESC j) | sama dengan tombol GUI |
 | `tray_ff` | Form Feed (FF) | sama dengan tombol GUI |
-| `tray_quit` | Keluar | `ViewportCommand::Close` (keluar beneran) |
+| `tray_quit` | Keluar | `process::exit(0)` langsung dari thread tray (tidak tergantung repaint) |
 
-- Klik kiri ikon = sama dengan `tray_show`.
-- Klik `X` window = sembunyi ke tray (`CancelClose` + `Visible(false)`), BUKAN keluar. Keluar hanya via `tray_quit`.
+- Klik kiri ikon = sama dengan `tray_show` (selalu tampilkan, bukan toggle — anti-desync).
+- Klik `X` window = sembunyi ke tray (`CancelClose` + `Visible(false)` + Win32 `ShowWindow(SW_HIDE)`), BUKAN keluar. Keluar hanya via `tray_quit`.
 - Jika tray tidak didukung OS (build gagal), app tetap jalan tanpa tray; `X` kembali menutup app normal.
 - Tooltip: `Printer Action — Dot Matrix`.

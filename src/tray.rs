@@ -45,7 +45,7 @@ fn make_icon() -> tray_icon::Icon {
 impl AppTray {
     pub fn build(ctx: egui::Context) -> Result<Self, String> {
         let menu = Menu::new();
-        let item_show = MenuItem::with_id(MENU_SHOW, "Tampilkan / Sembunyikan", true, None);
+        let item_show = MenuItem::with_id(MENU_SHOW, "Tampilkan window", true, None);
         let item_fwd = MenuItem::with_id(MENU_FWD, "Maju 1 baris (LF)", true, None);
         let item_rev = MenuItem::with_id(MENU_REV, "Mundur 1 baris (ESC j)", true, None);
         let item_ff = MenuItem::with_id(MENU_FF, "Form Feed (FF)", true, None);

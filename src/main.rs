@@ -213,18 +213,34 @@ impl App {
 
     fn show_window(&mut self, ctx: &egui::Context) {
         self.visible = true;
-        // Urutan penting: Visible dulu, lalu batalkan minimize,
-        // lalu minta fokus. Hanya Visible(true) saja sering tidak
-        // memunculkan window di build release (tetap hidden/minimized).
+        // Perintah ke event loop eframe (sinkronisasi state viewport) ...
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        // ... DITAMBAH Win32 langsung yang sinkron. Ini perbaikan utama:
+        // saat window hidden, request_redraw/request_repaint bisa diabaikan
+        // OS sehingga update() tidak jalan dan ViewportCommand antre tanpa
+        // diproses. ShowWindow(HWND) bekerja walau event loop macet.
+        #[cfg(target_os = "windows")]
+        {
+            let ok = win32_show();
+            self.push_log(format!(
+                "show_window: {}",
+                if ok { "OK" } else { "HWND tidak ketemu" }
+            ));
+        }
         ctx.request_repaint();
     }
 
     fn hide_window(&mut self, ctx: &egui::Context) {
         self.visible = false;
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        // Sembunyikan seketika via Win32 juga (sinkron, tidak nunggu frame).
+        #[cfg(target_os = "windows")]
+        {
+            win32_hide();
+            self.push_log("hide_window: OK".to_string());
+        }
     }
 
     fn toggle_window(&mut self, ctx: &egui::Context) {
@@ -276,13 +292,22 @@ impl App {
             }
         }
         if left_click {
-            self.toggle_window(ctx);
+            // Klik kiri = selalu tampilkan (bukan toggle): maksud user
+            // mengklik ikon saat hidden hampir pasti "tampilkan".
+            // Ini menghilangkan bug toggle-desync dari arah show.
+            // Sembunyikan tetap via X / hotkey Ctrl+Alt+H.
+            self.show_window(ctx);
         }
     }
 }
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        // Proses event tray/hotkey DULU sebelum cek close_requested.
+        // Kalau dibalik (cek close + return duluan), event tray yang antre
+        // di frame yang sama tidak diproses dan window bisa macet hidden.
+        self.handle_external_events(ctx);
+
         // Sembunyikan ke tray saat klik X (bukan keluar), kecuali via menu Keluar.
         if ctx.input(|i| i.viewport().close_requested()) {
             if self._tray.is_some() && !self.quit_requested {
@@ -293,7 +318,6 @@ impl eframe::App for App {
             }
         }
 
-        self.handle_external_events(ctx);
         // Poll tiap ~200ms agar hotkey/tray responsif walau idle.
         ctx.request_repaint_after(std::time::Duration::from_millis(200));
 
@@ -609,7 +633,7 @@ impl eframe::App for App {
                 }
             });
             ui.small(format!(
-                "{} Tray: klik kiri ikon = tampil/sembunyi. Klik kanan = menu Maju/Mundur/FF/Keluar. Tombol X = sembunyi ke tray.",
+                "{} Tray: klik kiri ikon / menu Tampilkan = tampilkan window. Klik kanan = menu Maju/Mundur/FF/Keluar. Tombol X = sembunyi ke tray.",
                 icons::TRAY
             ));
 
@@ -751,21 +775,97 @@ fn acquire_single_instance() -> Result<Option<InstanceMutex>, String> {
 #[cfg(target_os = "windows")]
 fn wake_existing_instance() {
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
+        BringWindowToTop, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
     };
-    // Judul harus sama persis dengan ViewportBuilder::with_title().
-    const TITLE: &str = "Printer Action — Dot Matrix";
-    let title: Vec<u16> = TITLE.encode_utf16().chain(std::iter::once(0)).collect();
-    unsafe {
-        if let Ok(hwnd) = FindWindowW(None, windows::core::PCWSTR(title.as_ptr())) {
-            if !hwnd.0.is_null() {
-                // RESTORE memunculkan kembali window yang hidden/minimized,
-                // SHOW memastikan visible, lalu bawa ke depan.
-                let _ = ShowWindow(hwnd, SW_RESTORE);
-                let _ = ShowWindow(hwnd, SW_SHOW);
-                let _ = SetForegroundWindow(hwnd);
+    // Cari berdasarkan substring, bukan exact match: judul exact rapuh
+    // (em dash vs hyphen). EnumWindows tetap menemukan hidden window.
+    if let Some(hwnd) = find_hwnd_by_title_part("Printer Action") {
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+            let _ = ShowWindow(hwnd, SW_SHOW);
+            let _ = BringWindowToTop(hwnd);
+            let _ = SetForegroundWindow(hwnd);
+        }
+        log_startup("WAKE: instance pertama dibangunkan (ShowWindow).");
+    } else {
+        log_startup("WAKE: HWND instance pertama tidak ketemu.");
+    }
+}
+
+/// Cari top-level window milik proses ini berdasarkan sebagian judul.
+/// Dipakai show/hide langsung via Win32 (sinkron, tidak tergantung
+/// event loop eframe yang bisa macet saat window hidden).
+/// Lookup fresh tiap panggilan — murah (hanya saat klik) dan selalu benar.
+#[cfg(target_os = "windows")]
+fn find_hwnd_by_title_part(part: &'static str) -> Option<windows::Win32::Foundation::HWND> {
+    use windows::Win32::Foundation::{BOOL, FALSE, HWND, LPARAM, TRUE};
+    use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextW};
+
+    struct Search {
+        part: &'static str,
+        found: Option<HWND>,
+    }
+
+    unsafe extern "system" fn cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let search = unsafe { &mut *(lparam.0 as *mut Search) };
+        let mut buf = [0u16; 512];
+        let n = unsafe { GetWindowTextW(hwnd, &mut buf) };
+        if n > 0 {
+            let title = String::from_utf16_lossy(&buf[..n as usize]);
+            if title.contains(search.part) {
+                search.found = Some(hwnd);
+                return FALSE; // berhenti
             }
         }
+        TRUE // lanjut
+    }
+
+    let mut search = Search { part, found: None };
+    unsafe {
+        let _ = EnumWindows(Some(cb), LPARAM(&mut search as *mut Search as isize));
+    }
+    search.found
+}
+
+/// Tampilkan window via Win32 langsung. Return true bila HWND ketemu.
+#[cfg(target_os = "windows")]
+fn win32_show() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        BringWindowToTop, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
+    };
+    if let Some(hwnd) = find_hwnd_by_title_part("Printer Action") {
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+            let _ = ShowWindow(hwnd, SW_SHOW);
+            let _ = BringWindowToTop(hwnd);
+            let _ = SetForegroundWindow(hwnd);
+        }
+        true
+    } else {
+        false
+    }
+}
+
+/// Sembunyikan window via Win32 langsung.
+#[cfg(target_os = "windows")]
+fn win32_hide() {
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+    if let Some(hwnd) = find_hwnd_by_title_part("Printer Action") {
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_HIDE);
+        }
+    }
+}
+
+fn log_startup(msg: &str) {
+    use std::io::Write;
+    let path = std::env::temp_dir().join("printer-action-startup.log");
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
+        let _ = writeln!(file, "{msg}");
     }
 }
 
