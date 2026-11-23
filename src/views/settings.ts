@@ -1,5 +1,6 @@
 /* Halaman Pengaturan: hotkey, printer manual, tema, jendela & tray. */
 
+import { getVersion } from "@tauri-apps/api/app";
 import { store } from "../state/store";
 import { el, sectionHeader } from "../ui/components";
 import { icon } from "../ui/icons";
@@ -88,6 +89,19 @@ export function renderSettings(root: HTMLElement): () => void {
   miniBtn.textContent = s.miniVisible ? "Tutup widget melayang" : "Buka widget melayang";
   miniBtn.addEventListener("click", () => void store.setMini(!store.get().miniVisible));
   root.appendChild(miniBtn);
+  root.appendChild(el("hr", { class: "hr" }));
+
+  // Versi aplikasi (dari tauri.conf.json).
+  const verRow = el("div", { class: "small faint" });
+  verRow.textContent = "Versi …";
+  root.appendChild(verRow);
+  void getVersion()
+    .then((v) => {
+      verRow.textContent = `Printer Action v${v}`;
+    })
+    .catch(() => {
+      verRow.textContent = "Printer Action";
+    });
 
   return () => {};
 }

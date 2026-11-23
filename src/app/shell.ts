@@ -2,6 +2,7 @@
  * Halaman dirender oleh modul views/*; shell hanya menyediakan
  * slot konten + tema + toast + daftar printer ringkas. */
 
+import { getVersion } from "@tauri-apps/api/app";
 import { store } from "../state/store";
 import { el } from "../ui/components";
 import { icon, type IconName } from "../ui/icons";
@@ -80,7 +81,7 @@ export function bootShell(mount: HTMLElement): void {
   for (const n of NAV) side.appendChild(navItem(n.id, n.icon, n.label));
 
   const sideFoot = el("div", { class: "side-foot" });
-  sideFoot.innerHTML = `<span id="side-printers">… printer</span><span>Tray aktif • X = sembunyi</span>`;
+  sideFoot.innerHTML = `<span id="side-printers">… printer</span><span>Tray aktif • X = sembunyi</span><span id="app-version" class="faint small"></span>`;
   side.appendChild(sideFoot);
 
   const content = el("main", { class: "content", id: "page-content" });
@@ -96,5 +97,13 @@ export function bootShell(mount: HTMLElement): void {
   });
 
   void store.load();
+  void getVersion()
+    .then((v) => {
+      const ver = document.getElementById("app-version");
+      if (ver) ver.textContent = `v${v}`;
+    })
+    .catch(() => {
+      /* abaikan: versi tetap kosong */
+    });
   renderPage();
 }
