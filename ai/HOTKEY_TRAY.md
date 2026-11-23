@@ -23,7 +23,7 @@
 
 | ID | Label | Efek |
 |---|---|---|
-| `tray_show` | Tampilkan window | selalu tampilkan: `ViewportCommand::Visible(true)` + `Minimized(false)` + `Focus` + Win32 `ShowWindow` langsung |
+| `tray_show` | Tampilkan window | selalu tampilkan: Win32 `ShowWindow` **langsung dari thread tray** (tidak nunggu update) + sinkron `ViewportCommand` saat update jalan |
 | `tray_fwd` | Maju 1 baris (LF) | sama dengan tombol GUI |
 | `tray_rev` | Mundur 1 baris (ESC j) | sama dengan tombol GUI |
 | `tray_ff` | Form Feed (FF) | sama dengan tombol GUI |

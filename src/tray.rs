@@ -60,9 +60,13 @@ impl AppTray {
             .build()
             .map_err(|e| format!("tray build: {e}"))?;
 
-        // Window tersembunyi ke tray bisa berhenti menerima repaint. Poll event
-        // tray di thread terpisah, lalu minta egui repaint supaya menu Keluar
-        // tetap diproses meskipun jendela tidak terlihat.
+        // Show/hide dieksekusi LANGSUNG di thread ini via Win32 (sinkron),
+        // TANPA menunggu update(). Alasannya: saat window hidden, event loop
+        // eframe bisa berhenti memproses repaint sehingga ViewportCommand
+        // yang dikirim dari update() tidak pernah dieksekusi (window macet
+        // hidden). Event tetap diteruskan ke channel agar update() nanti
+        // menyinkronkan flag `visible` + state viewport saat jalan lagi.
+        // Idempoten: ShowWindow berulang aman.
         let (tx, events) = mpsc::channel();
         std::thread::Builder::new()
             .name("printer-action-tray-events".to_string())
@@ -72,6 +76,17 @@ impl AppTray {
                         // Keluar tidak bergantung pada repaint jendela. Ini
                         // penting karena jendela bisa tersembunyi di tray.
                         std::process::exit(0);
+                    }
+                    #[cfg(target_os = "windows")]
+                    if ev.id.0 == MENU_SHOW {
+                        let ok = crate::win::win_show();
+                        crate::win::tmp_log(
+                            "tray",
+                            &format!(
+                                "menu_show -> win_show {}",
+                                if ok { "OK" } else { "HWND-TIDAK-KETEMU" }
+                            ),
+                        );
                     }
                     if tx.send(TrayAction::Menu(ev.id.0.clone())).is_err() {
                         return;
@@ -86,6 +101,17 @@ impl AppTray {
                             ..
                         }
                     ) {
+                        #[cfg(target_os = "windows")]
+                        {
+                            let ok = crate::win::win_show();
+                            crate::win::tmp_log(
+                                "tray",
+                                &format!(
+                                    "left_click -> win_show {}",
+                                    if ok { "OK" } else { "HWND-TIDAK-KETEMU" }
+                                ),
+                            );
+                        }
                         if tx.send(TrayAction::LeftClick).is_err() {
                             return;
                         }
