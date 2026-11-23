@@ -43,6 +43,7 @@ struct App {
     _tray: Option<tray::AppTray>,
     visible: bool,
     page: Page,
+    quit_requested: bool,
 }
 
 impl App {
@@ -87,6 +88,7 @@ impl App {
             _tray: tr,
             visible: true,
             page: Page::Beranda,
+            quit_requested: false,
         };
         if !has_hk {
             app.push_log("Peringatan: global hotkey tidak aktif di sesi ini.".to_string());
@@ -243,6 +245,7 @@ impl App {
                     }
                 }
                 tray::MENU_QUIT => {
+                    self.quit_requested = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
                 _ => {}
@@ -262,7 +265,7 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         // Sembunyikan ke tray saat klik X (bukan keluar), kecuali via menu Keluar.
         if ctx.input(|i| i.viewport().close_requested()) {
-            if self._tray.is_some() {
+            if self._tray.is_some() && !self.quit_requested {
                 self.visible = false;
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
