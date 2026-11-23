@@ -14,10 +14,14 @@ pub const MENU_FWD: &str = "tray_fwd";
 pub const MENU_REV: &str = "tray_rev";
 pub const MENU_FF: &str = "tray_ff";
 pub const MENU_QUIT: &str = "tray_quit";
+/// Baris info (disabled, tidak bisa diklik): menampilkan printer terpilih.
+pub const MENU_PRINTER: &str = "tray_printer";
 
 pub struct AppTray {
     #[allow(dead_code)]
     pub icon: TrayIcon,
+    #[allow(dead_code)]
+    pub item_printer: MenuItem,
     #[allow(dead_code)]
     pub item_show: MenuItem,
     #[allow(dead_code)]
@@ -45,12 +49,15 @@ fn make_icon() -> tray_icon::Icon {
 impl AppTray {
     pub fn build(ctx: egui::Context) -> Result<Self, String> {
         let menu = Menu::new();
+        // Baris info paling atas (disabled): "Printer: xxx".
+        // Diupdate via set_printer_info() setiap pilihan berubah.
+        let item_printer = MenuItem::with_id(MENU_PRINTER, "Printer: ...", false, None);
         let item_show = MenuItem::with_id(MENU_SHOW, "Tampilkan window", true, None);
         let item_fwd = MenuItem::with_id(MENU_FWD, "Maju 1 baris (LF)", true, None);
         let item_rev = MenuItem::with_id(MENU_REV, "Mundur 1 baris (ESC j)", true, None);
         let item_ff = MenuItem::with_id(MENU_FF, "Form Feed (FF)", true, None);
         let item_quit = MenuItem::with_id(MENU_QUIT, "Keluar", true, None);
-        menu.append_items(&[&item_show, &item_fwd, &item_rev, &item_ff, &item_quit])
+        menu.append_items(&[&item_printer, &item_show, &item_fwd, &item_rev, &item_ff, &item_quit])
             .map_err(|e| format!("tray menu: {e}"))?;
 
         let icon = TrayIconBuilder::new()
@@ -124,6 +131,7 @@ impl AppTray {
 
         Ok(Self {
             icon,
+            item_printer,
             item_show,
             item_fwd,
             item_rev,
@@ -131,6 +139,19 @@ impl AppTray {
             item_quit,
             events,
         })
+    }
+
+    /// Update baris info printer di menu tray + tooltip ikon.
+    /// `short`: nama pendek untuk tooltip. `detail`: teks lengkap untuk
+    /// baris menu (mis. "EPSON LX-310 [READY]" / "xxx (manual)").
+    /// Dipanggil hanya saat pilihan berubah (bukan tiap frame).
+    pub fn set_printer_info(&self, short: &str, detail: &str) {
+        // `&` di teks menu = mnemonic, jadi escape jadi `&&`.
+        let safe = detail.replace('&', "&&");
+        self.item_printer.set_text(format!("Printer: {safe}"));
+        let _ = self
+            .icon
+            .set_tooltip(Some(format!("Printer Action — {short}")));
     }
 
     /// Poll event tray. Kembalikan string ID menu yang diklik (jika ada)

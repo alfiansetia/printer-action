@@ -46,6 +46,9 @@ struct App {
     visible: bool,
     page: Page,
     quit_requested: bool,
+    /// Cache teks info printer terakhir yang dikirim ke tray
+    /// (agar set_printer_info hanya dipanggil saat berubah).
+    tray_printer_label: String,
 }
 
 impl App {
@@ -91,6 +94,7 @@ impl App {
             visible: true,
             page: Page::Beranda,
             quit_requested: false,
+            tray_printer_label: String::new(),
         };
         if !has_hk {
             app.push_log("Peringatan: global hotkey tidak aktif di sesi ini.".to_string());
@@ -303,6 +307,29 @@ impl App {
             self.show_window(ctx);
         }
     }
+
+    /// Sinkron info printer terpilih ke menu tray + tooltip.
+    /// Hanya memanggil Win32 saat teks berubah (bukan tiap frame).
+    fn sync_tray_printer(&mut self) {
+        let (short, detail) = if self.use_manual {
+            let m = self.manual_name.trim().to_string();
+            if m.is_empty() {
+                ("belum diisi".to_string(), "(manual: belum diisi)".to_string())
+            } else {
+                (m.clone(), format!("{m} (manual)"))
+            }
+        } else if let Some(p) = self.selected_printer() {
+            (p.name.clone(), format!("{} [{}]", p.name, p.status_text()))
+        } else {
+            ("belum pilih".to_string(), "(belum pilih printer)".to_string())
+        };
+        if detail != self.tray_printer_label {
+            self.tray_printer_label = detail.clone();
+            if let Some(tray) = self._tray.as_ref() {
+                tray.set_printer_info(&short, &detail);
+            }
+        }
+    }
 }
 
 impl eframe::App for App {
@@ -311,6 +338,7 @@ impl eframe::App for App {
         // Kalau dibalik (cek close + return duluan), event tray yang antre
         // di frame yang sama tidak diproses dan window bisa macet hidden.
         self.handle_external_events(ctx);
+        self.sync_tray_printer();
 
         // Sembunyikan ke tray saat klik X (bukan keluar), kecuali via menu Keluar.
         if ctx.input(|i| i.viewport().close_requested()) {

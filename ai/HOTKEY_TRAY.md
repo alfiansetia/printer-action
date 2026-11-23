@@ -23,6 +23,7 @@
 
 | ID | Label | Efek |
 |---|---|---|
+| `tray_printer` | Printer: ... (info, disabled) | teks + tooltip diupdate otomatis ikut printer terpilih via `set_printer_info()` |
 | `tray_show` | Tampilkan window | selalu tampilkan: Win32 `ShowWindow` **langsung dari thread tray** (tidak nunggu update) + sinkron `ViewportCommand` saat update jalan |
 | `tray_fwd` | Maju 1 baris (LF) | sama dengan tombol GUI |
 | `tray_rev` | Mundur 1 baris (ESC j) | sama dengan tombol GUI |
