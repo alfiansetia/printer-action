@@ -14,6 +14,9 @@ use hotkeys::{HotkeyAction, HotkeyHandle};
 use printer::{PrinterInfo, PrinterKind};
 use ui::{icons, ActionButton, SectionHeader};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page { Beranda, Pengaturan, Log }
+
 fn badge_kind_of(kind: PrinterKind) -> &'static str {
     match kind {
         PrinterKind::Ready => "ready",
@@ -39,6 +42,7 @@ struct App {
     _hotkey: Option<HotkeyHandle>,
     _tray: Option<tray::AppTray>,
     visible: bool,
+    page: Page,
 }
 
 impl App {
@@ -82,6 +86,7 @@ impl App {
             _hotkey: hk,
             _tray: tr,
             visible: true,
+            page: Page::Beranda,
         };
         if !has_hk {
             app.push_log("Peringatan: global hotkey tidak aktif di sesi ini.".to_string());
@@ -270,7 +275,111 @@ impl eframe::App for App {
         // Poll tiap ~200ms agar hotkey/tray responsif walau idle.
         ctx.request_repaint_after(std::time::Duration::from_millis(200));
 
+        egui::SidePanel::left("settings_sidebar")
+            .resizable(true)
+            .default_width(230.0)
+            .width_range(190.0..=300.0)
+            .show(ctx, |ui| {
+                ui.add_space(12.0);
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(icons::PRINTER).size(22.0));
+                    ui.heading("Printer Action");
+                });
+                ui.add_space(16.0);
+                ui.label(egui::RichText::new("NAVIGASI").small().weak());
+                for (page, icon, label) in [
+                    (Page::Beranda, icons::HOUSE, "Beranda"),
+                    (Page::Pengaturan, icons::GEAR, "Pengaturan"),
+                    (Page::Log, icons::LIST_BULLETS, "Log aktivitas"),
+                ] {
+                    let selected = self.page == page;
+                    if ui.selectable_label(selected, format!("{}  {}", icon, label)).clicked() {
+                        self.page = page;
+                    }
+                }
+                ui.add_space(18.0);
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(icons::PRINTER).size(16.0));
+                    ui.strong("Printer");
+                    if ui.small_button(icons::ARROWS_CLOCKWISE).clicked() {
+                        self.refresh_printers();
+                    }
+                });
+                ui.small(format!("{} terdeteksi", self.printers.len()));
+                ui.add_space(6.0);
+                if self.printers.is_empty() {
+                    ui.label("Tidak ada printer terdeteksi.");
+                }
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    for (i, p) in self.printers.clone().iter().enumerate() {
+                        let selected = !self.use_manual && self.selected_idx == Some(i);
+                        let response = ui.selectable_label(
+                            selected,
+                            format!("{}  {}\n     {}", if p.is_ready() { "●" } else { "○" }, p.name, p.status_text()),
+                        );
+                        if response.clicked() {
+                            self.selected_idx = Some(i);
+                            self.use_manual = false;
+                        }
+                        response.on_hover_text(p.debug_line());
+                    }
+                });
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                    ui.separator();
+                    ui.small("Tombol virtual ESC/P");
+                    ui.small(format!("{} {}", icons::TRAY, if self._tray.is_some() { "Berjalan di tray" } else { "Tray tidak tersedia" }));
+                });
+            });
+
         egui::CentralPanel::default().show(ctx, |ui| {
+            if self.page == Page::Log {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(icons::LIST_BULLETS).size(22.0));
+                    ui.heading("Log aktivitas");
+                    if ui.button(format!("{} Muat ulang", icons::ARROWS_CLOCKWISE)).clicked() { ctx.request_repaint(); }
+                });
+                ui.label("Riwayat aksi dan status pengiriman printer.");
+                ui.add_space(12.0);
+                let log_path = std::env::temp_dir().join("printer-action.log");
+                let content = std::fs::read_to_string(&log_path).unwrap_or_else(|_| "Belum ada aktivitas yang tercatat.".to_string());
+                let rows: Vec<&str> = content.lines().rev().take(500).collect();
+                egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
+                    for line in rows.iter().rev() {
+                        ui.monospace(*line);
+                    }
+                });
+                return;
+            }
+            if self.page == Page::Pengaturan {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(icons::GEAR).size(22.0));
+                    ui.heading("Pengaturan");
+                });
+                ui.label("Preferensi aplikasi dan pintasan keyboard.");
+                ui.add_space(16.0);
+                ui.add(SectionHeader::new(icons::KEYBOARD, "Hotkey global"));
+                ui.checkbox(&mut self.hotkey_enabled, "Aktifkan hotkey global");
+                ui.small("Berlaku walau jendela aplikasi tidak sedang aktif.");
+                egui::Grid::new("hk_grid_settings").num_columns(2).spacing([18.0, 8.0]).show(ui, |ui| {
+                    for (combo, desc) in HotkeyHandle::describe() {
+                        ui.monospace(combo);
+                        ui.label(desc);
+                        ui.end_row();
+                    }
+                });
+                ui.separator();
+                ui.add(SectionHeader::new(icons::PRINTER, "Pemilihan printer"));
+                ui.checkbox(&mut self.use_manual, "Ketik nama printer manual");
+                if self.use_manual {
+                    ui.text_edit_singleline(&mut self.manual_name);
+                    ui.small("Gunakan nama persis seperti yang tercantum di pengaturan printer Windows.");
+                }
+                ui.separator();
+                ui.add(SectionHeader::new(icons::TRAY, "Jendela & tray"));
+                ui.label("Tombol X menyembunyikan aplikasi ke tray. Pilih Keluar dari menu tray untuk menutup aplikasi.");
+                ui.label(format!("{} Catatan LX-310: Mundur hanya berfungsi pada mode Tractor.", icons::INFO));
+                return;
+            }
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new(icons::PRINTER).size(22.0));
                 ui.heading("Printer Action — Dot Matrix");
@@ -340,68 +449,6 @@ impl eframe::App for App {
                         p.status_text()
                     ));
                 }
-            }
-            // Daftar semua printer (klik untuk pilih), agar status masing-masing jelas
-            if !self.printers.is_empty() && !self.use_manual {
-                egui::CollapsingHeader::new(format!(
-                    "{} Lihat semua printer ({})",
-                    icons::EYE,
-                    self.printers.len()
-                ))
-                .default_open(false)
-                .show(ui, |ui| {
-                    egui::ScrollArea::vertical().max_height(132.0).show(ui, |ui| {
-                        for (i, p) in self.printers.clone().iter().enumerate() {
-                            let is_sel = self.selected_idx == Some(i);
-                            let resp = ui::printer_card_frame(ui, is_sel)
-                                .show(ui, |ui| {
-                                    ui.horizontal(|ui| {
-                                        let dot_col =
-                                            ui::status_color(ui, badge_kind_of(p.kind()));
-                                        ui.label(
-                                            egui::RichText::new(if p.is_ready() {
-                                                "●"
-                                            } else {
-                                                "○"
-                                            })
-                                            .color(dot_col)
-                                            .size(13.0),
-                                        );
-                                        ui.vertical(|ui| {
-                                            ui.horizontal(|ui| {
-                                                ui.strong(&p.name);
-                                                if p.is_default {
-                                                    ui.small("Default");
-                                                }
-                                            });
-                                            ui.small(p.detail_line());
-                                            ui.small(
-                                                egui::RichText::new(p.debug_line())
-                                                    .color(ui.visuals().weak_text_color()),
-                                            );
-                                        });
-                                        ui.with_layout(
-                                            egui::Layout::right_to_left(
-                                                egui::Align::Center,
-                                            ),
-                                            |ui| {
-                                                ui::printer_badge(
-                                                    ui,
-                                                    badge_kind_of(p.kind()),
-                                                    &p.status_text(),
-                                                );
-                                            },
-                                        );
-                                    });
-                                })
-                                .response;
-                            // Klik di mana saja pada kartu = pilih printer ini
-                            if resp.interact(egui::Sense::click()).clicked() {
-                                self.selected_idx = Some(i);
-                            }
-                        }
-                    });
-                });
             }
             ui.horizontal(|ui| {
                 ui.checkbox(&mut self.use_manual, "Ketik nama manual");
@@ -537,8 +584,8 @@ impl eframe::App for App {
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([620.0, 740.0])
-            .with_min_inner_size([560.0, 640.0])
+            .with_inner_size([980.0, 760.0])
+            .with_min_inner_size([820.0, 640.0])
             .with_title("Printer Action — Dot Matrix")
             .with_app_id("printer-action-dotmatrix"),
         ..Default::default()

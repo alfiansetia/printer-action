@@ -18,7 +18,7 @@ use eframe::egui;
 pub mod icons {
     pub use egui_phosphor::regular::{
         ARROW_DOWN, ARROW_UP, ARROWS_CLOCKWISE, CHECK_CIRCLE, EJECT_SIMPLE as EJECT,
-        EYE, INFO, KEYBOARD, MINUS, PLUS, PRINTER, TRAY, WARNING_CIRCLE,
+        EYE, GEAR, HOUSE, INFO, KEYBOARD, LIST_BULLETS, MINUS, PLUS, PRINTER, TRAY, WARNING_CIRCLE,
     };
 }
 

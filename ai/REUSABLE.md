@@ -78,7 +78,7 @@ ui.visuals().strong_text_color() / weak_text_color()       // warna teks
 theme::BTN_BIG / BTN_MID / SECTION_GAP
 ```
 
-TIDAK ADA `log_panel`: log hanya ke file via `App::push_log` (append `%TEMP%\printer-action.log`).
+Halaman Log membaca file yang sama dengan `App::push_log` (append `%TEMP%\printer-action.log`).
 
 ### Aturan kontras (light & dark)
 

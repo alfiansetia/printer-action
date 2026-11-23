@@ -24,19 +24,14 @@ label phosphor masih boleh karena dirender sebagai teks, tapi prioritas pakai gl
 
 - Header tiap seksi: `SectionHeader::new(icons::X, "Judul")`.
 - Status: JANGAN tulis emoji manual — pakai `ui::status_label(ok, teks)` (otomatis pilih CHECK_CIRCLE / WARNING_CIRCLE + warna theme).
-- Riwayat pengiriman TIDAK tampil di UI (keputusan produk) — tulis ke file via `App::push_log` (`%TEMP%\printer-action.log`), prefix `[OK]` / `[GAGAL]`, JANGAN emoji.
+- Riwayat pengiriman tampil di halaman Log dan tetap ditulis ke file via `App::push_log` (`%TEMP%\printer-action.log`), prefix `[OK]` / `[GAGAL]`, JANGAN emoji.
 
-## 3. Struktur layar (urutan baku, jangan diubah)
+## 3. Struktur layar
 
-1. Judul: `[PRINTER 22px] Heading "Printer Action — Dot Matrix"` + sublabel satu baris.
-2. Seksi `PRINTER / "Printer (N terdeteksi, M ready)"` — ComboBox (item `●/○ nama [STATUS]`, width 340) + Refresh → kartu `printer_summary_card` (ikon 28px + nama + antrean + detail + badge) → peringatan kecil bila tidak ready → `CollapsingHeader "Lihat semua printer (N)"` berisi ScrollArea max 132px kartu-per-printer (klik kartu = pilih) → checkbox manual.
-3. Separator.
-4. Seksi `ARROW_UP / "Aksi cepat"` — 3 tombol `ActionButton::primary` sejajar.
-5. Seksi `MINUS / "Micro-feed presisi (mm)"` — DragValue 0.5–200 + label step + 2 tombol `ActionButton::mid`.
-6. Seksi `PLUS / "Multi-baris"` — DragValue 1–200 + 2 tombol biasa.
-7. Separator.
-8. Seksi `KEYBOARD / "Hotkey global & tray"` — checkbox + grid 2 kolom + info TRAY.
-9. Separator + `status_label` + small "Riwayat pengiriman tersimpan di %TEMP%\printer-action.log" + catatan LX-310 dengan ikon INFO.
+1. Sidebar kiri: navigasi Beranda, Pengaturan, Log aktivitas; daftar printer yang dapat dipilih; tombol refresh; dan status tray.
+2. Panel kanan Beranda: judul/subjudul, ringkasan printer terpilih, aksi cepat, micro-feed, multi-baris, status terakhir, dan catatan LX-310.
+3. Panel kanan Pengaturan: hotkey, pemilihan printer manual, dan perilaku tray.
+4. Panel kanan Log aktivitas: baca `%TEMP%\printer-action.log`; tampilkan paling banyak 500 baris terbaru.
 
 Badge status printer: `printer_badge` ("ready"=CHECK_CIRCLE hijau, "busy"=PRINTER biru,
 "paused"/"paper"=EYE/WARNING_CIRCLE oranye, "offline"=WARNING_CIRCLE abu, "error"=WARNING_CIRCLE merah).
@@ -94,7 +89,7 @@ if ui.add(ActionButton::primary(icons::ARROW_UP, "Maju 1 baris", "LF  (Ctrl+Alt+
 - [ ] Semua tombol lewat `ActionButton`?
 - [ ] Urutan seksi sesuai §3?
 - [ ] Hint tombol mencantumkan ESC/P atau hotkey?
-- [ ] Tidak menambah panel log ke UI (log hanya ke file)?
+- [ ] Halaman Log membaca file yang sama dengan `App::push_log`?
 - [ ] Tidak ada warna latar hardcoded terang (cek `from_rgb(` di luar `ui.rs`)?
 - [ ] Kartu printer pakai `printer_card_frame`, warna status pakai `status_color`?
 - [ ] `cargo check` lolos?

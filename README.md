@@ -18,8 +18,8 @@ plus **global hotkey** dan **tray icon**.
 - **Tray icon**: klik kiri = tampil/sembunyi, klik kanan = menu Maju/Mundur/FF/Keluar.
   Tombol `X` = sembunyi ke tray (bukan keluar).
 - Ikon Phosphor di semua tombol/label status. Tidak ada emoji.
-- **Tidak ada panel log di UI.** Riwayat pengiriman ditulis ke file
-  `%TEMP%\printer-action.log` (append, ada timestamp Unix).
+- UI bergaya Settings dengan navigasi dan daftar printer di sidebar kiri, serta halaman Beranda, Pengaturan, dan Log aktivitas.
+- Riwayat pengiriman tampil di halaman Log dan tetap ditulis ke `%TEMP%\printer-action.log` (append, ada timestamp Unix).
 - Status printer live + badge (READY/SIBUK/PAUSED/OFFLINE/KERTAS HABIS/ERROR),
   termasuk deteksi offline lewat `PRINTER_ATTRIBUTE_WORK_OFFLINE`.
 
