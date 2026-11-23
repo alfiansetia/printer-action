@@ -15,9 +15,25 @@ async function paper(action: PaperAction): Promise<void> {
   }
 }
 
+/** Ikuti tema dari Pengaturan (localStorage milik origin yang sama).
+ * Inline script di mini.html menangani paint pertama; ini menangani
+ * perubahan live (user ganti tema di window utama saat mini terbuka)
+ * karena tiap window punya document sendiri. */
+function syncTheme(): void {
+  let mode = "auto";
+  try {
+    mode = localStorage.getItem("pa-theme") ?? "auto";
+  } catch {
+    /* abaikan */
+  }
+  if (document.documentElement.dataset.theme !== mode) {
+    document.documentElement.dataset.theme = mode;
+  }
+}
 export function renderMini(mount: HTMLElement): () => void {
   const win = getCurrentWindow();
   const card = el("div", { class: "mini-card" });
+  syncTheme();
 
   // Baris atas: gagang drag (ikon grip + nama printer) + badge status +
   // tombol expand/hide. Seluruh gagang = region native sehingga bisa
@@ -97,6 +113,7 @@ export function renderMini(mount: HTMLElement): () => void {
   // Polling ringan tiap 2 dtk agar selaras dengan Beranda/tray
   // (pilihan ganti di window utama, kabel dicabut, dsb).
   async function refresh(): Promise<void> {
+    syncTheme();
     try {
       const [ui, printers] = await Promise.all([api.getUiState(), api.listPrinters()]);
       const sel = ui.selection;
