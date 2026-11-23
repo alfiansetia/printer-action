@@ -20,6 +20,14 @@ windows = { version = "0.58", features = [
     "Win32_Foundation",
 ] }
 
+[package.metadata.winres]
+ProductName = "Printer Action"
+FileDescription = "Printer Action - Dot Matrix"
+OriginalFilename = "printer-action.exe"
+
+[build-dependencies]
+winres = "0.1"
+
 [profile.release]
 opt-level = 2
 strip = true

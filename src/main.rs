@@ -5,6 +5,7 @@
 //! Aturan AI: baca `ai/README.md` dulu sebelum ubah file ini.
 
 mod hotkeys;
+mod icon;
 mod printer;
 mod tray;
 mod ui;
@@ -316,9 +317,10 @@ impl eframe::App for App {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     for (i, p) in self.printers.clone().iter().enumerate() {
                         let selected = !self.use_manual && self.selected_idx == Some(i);
+                        let status_icon = if p.is_ready() { icons::CHECK_CIRCLE } else { icons::WARNING_CIRCLE };
                         let response = ui.selectable_label(
                             selected,
-                            format!("{}  {}\n     {}", if p.is_ready() { "●" } else { "○" }, p.name, p.status_text()),
+                            format!("{}  {}\n     {}", status_icon, p.name, p.status_text()),
                         );
                         if response.clicked() {
                             self.selected_idx = Some(i);
@@ -348,7 +350,17 @@ impl eframe::App for App {
                 let rows: Vec<&str> = content.lines().rev().take(500).collect();
                 egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
                     for line in rows.iter().rev() {
-                        ui.monospace(*line);
+                        let (icon, kind) = if line.contains("[OK]") {
+                            (icons::CHECK_CIRCLE, "ready")
+                        } else if line.contains("[GAGAL]") || line.contains("Peringatan") {
+                            (icons::WARNING_CIRCLE, "error")
+                        } else {
+                            (icons::INFO, "busy")
+                        };
+                        ui.horizontal(|ui| {
+                            ui.colored_label(ui::status_color(ui, kind), icon);
+                            ui.monospace(*line);
+                        });
                     }
                 });
                 return;
@@ -361,18 +373,30 @@ impl eframe::App for App {
                 ui.label("Preferensi aplikasi dan pintasan keyboard.");
                 ui.add_space(16.0);
                 ui.add(SectionHeader::new(icons::KEYBOARD, "Hotkey global"));
-                ui.checkbox(&mut self.hotkey_enabled, "Aktifkan hotkey global");
+                ui.checkbox(&mut self.hotkey_enabled, format!("{} Aktifkan hotkey global", icons::KEYBOARD));
                 ui.small("Berlaku walau jendela aplikasi tidak sedang aktif.");
                 egui::Grid::new("hk_grid_settings").num_columns(2).spacing([18.0, 8.0]).show(ui, |ui| {
                     for (combo, desc) in HotkeyHandle::describe() {
-                        ui.monospace(combo);
-                        ui.label(desc);
+                        let icon = if desc.contains("Maju") {
+                            icons::ARROW_UP
+                        } else if desc.contains("Mundur") {
+                            icons::ARROW_DOWN
+                        } else if desc.contains("Feed") {
+                            icons::EJECT
+                        } else {
+                            icons::HOUSE
+                        };
+                        ui.horizontal(|ui| {
+                            ui.label(egui::RichText::new(icons::KEYBOARD).weak());
+                            ui.monospace(combo);
+                        });
+                        ui.label(format!("{}  {}", icon, desc));
                         ui.end_row();
                     }
                 });
                 ui.separator();
                 ui.add(SectionHeader::new(icons::PRINTER, "Pemilihan printer"));
-                ui.checkbox(&mut self.use_manual, "Ketik nama printer manual");
+                ui.checkbox(&mut self.use_manual, format!("{} Ketik nama printer manual", icons::NOTE_PENCIL));
                 if self.use_manual {
                     ui.text_edit_singleline(&mut self.manual_name);
                     ui.small("Gunakan nama persis seperti yang tercantum di pengaturan printer Windows.");
@@ -401,7 +425,7 @@ impl eframe::App for App {
                 ),
             ));
             ui.horizontal(|ui| {
-                ui.label("Pilih:");
+                ui.label(format!("{} Pilih:", icons::PRINTER));
                 if self.printers.is_empty() {
                     ui.colored_label(
                         ui::theme::err(),
@@ -454,7 +478,7 @@ impl eframe::App for App {
                 }
             }
             ui.horizontal(|ui| {
-                ui.checkbox(&mut self.use_manual, "Ketik nama manual");
+                ui.checkbox(&mut self.use_manual, format!("{} Ketik nama manual", icons::NOTE_PENCIL));
                 if self.use_manual {
                     ui.text_edit_singleline(&mut self.manual_name);
                 }
@@ -503,7 +527,7 @@ impl eframe::App for App {
             ui.add_space(ui::theme::SECTION_GAP);
             ui.add(SectionHeader::new(icons::MINUS, "Micro-feed presisi (mm)"));
             ui.horizontal(|ui| {
-                ui.label("Jarak:");
+                ui.label(format!("{} Jarak:", icons::MINUS));
                 ui.add(
                     egui::DragValue::new(&mut self.mm)
                         .range(0.5..=200.0)
@@ -538,7 +562,7 @@ impl eframe::App for App {
             ui.add_space(ui::theme::SECTION_GAP);
             ui.add(SectionHeader::new(icons::PLUS, "Multi-baris"));
             ui.horizontal(|ui| {
-                ui.label("Jumlah:");
+                ui.label(format!("{} Jumlah:", icons::PLUS));
                 ui.add(egui::DragValue::new(&mut self.n_lines).range(1..=200).speed(1));
                 if ui.button(format!("{} Maju {} baris", icons::ARROW_UP, self.n_lines)).clicked() {
                     self.act_fwd_n();
@@ -556,7 +580,7 @@ impl eframe::App for App {
             // ---- Hotkey & tray ----
             ui.add(SectionHeader::new(icons::KEYBOARD, "Hotkey global & tray"));
             ui.horizontal(|ui| {
-                ui.checkbox(&mut self.hotkey_enabled, "Aktifkan hotkey global");
+                ui.checkbox(&mut self.hotkey_enabled, format!("{} Aktifkan hotkey global", icons::KEYBOARD));
                 ui.small("berlaku walau window tidak fokus");
             });
             egui::Grid::new("hk_grid").num_columns(2).show(ui, |ui| {
@@ -585,12 +609,19 @@ impl eframe::App for App {
 }
 
 fn main() -> eframe::Result<()> {
+    const ICON_SIZE: usize = 64;
+    let icon = egui::IconData {
+        rgba: icon::rgba(ICON_SIZE),
+        width: ICON_SIZE as u32,
+        height: ICON_SIZE as u32,
+    };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([980.0, 760.0])
             .with_min_inner_size([820.0, 640.0])
             .with_title("Printer Action — Dot Matrix")
-            .with_app_id("printer-action-dotmatrix"),
+            .with_app_id("printer-action-dotmatrix")
+            .with_icon(icon),
         ..Default::default()
     };
     eframe::run_native(

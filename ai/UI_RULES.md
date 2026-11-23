@@ -11,7 +11,8 @@ Izin impor hanya dari `crate::ui::icons` (re-export `egui_phosphor::regular`):
 
 ```
 PRINTER, ARROW_UP, ARROW_DOWN, ARROWS_CLOCKWISE, EJECT,
-KEYBOARD, TRAY, CHECK_CIRCLE, WARNING_CIRCLE, INFO, PLUS, MINUS, EYE
+KEYBOARD, TRAY, CHECK_CIRCLE, WARNING_CIRCLE, INFO, PLUS, MINUS, EYE,
+HOUSE, GEAR, LIST_BULLETS, NOTE_PENCIL
 ```
 Ikon seksi printer: `PRINTER` (judul+kartu), `ARROWS_CLOCKWISE` (Refresh),
 `EYE` (lihat semua), `INFO` (peringatan tidak-ready). Badge: `CHECK_CIRCLE` (ready),

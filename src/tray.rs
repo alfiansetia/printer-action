@@ -1,6 +1,6 @@
 //! Tray icon + menu klik-kanan.
 //! Aturan AI: label menu & ID stabil, lihat `ai/HOTKEY_TRAY.md`.
-//! Ikon digambar prosedural (tanpa file eksternal) agar build tetap 1 exe.
+//! Ikon diambil dari `crate::icon` (sama dengan ikon window & exe).
 
 use tray_icon::{
     menu::{Menu, MenuEvent, MenuItem},
@@ -28,35 +28,10 @@ pub struct AppTray {
     pub item_quit: MenuItem,
 }
 
-fn make_icon_rgba() -> tray_icon::Icon {
-    // 32x32: background biru tua + kotak putih (simbol kertas printer).
+fn make_icon() -> tray_icon::Icon {
     const S: usize = 32;
-    let mut rgba = vec![0u8; S * S * 4];
-    for y in 0..S {
-        for x in 0..S {
-            let i = (y * S + x) * 4;
-            let border = x < 2 || y < 2 || x >= S - 2 || y >= S - 2;
-            if border {
-                rgba[i..i + 4].copy_from_slice(&[30, 64, 175, 255]); // biru
-            } else {
-                // kertas putih di tengah
-                let paper = x >= 9 && x < 23 && y >= 7 && y < 25;
-                if paper {
-                    rgba[i..i + 4].copy_from_slice(&[255, 255, 255, 255]);
-                } else {
-                    rgba[i..i + 4].copy_from_slice(&[219, 234, 254, 255]); // biru muda
-                }
-            }
-        }
-    }
-    // garis teks di kertas
-    for row in [11usize, 14, 17, 20] {
-        for x in 11..21 {
-            let i = (row * S + x) * 4;
-            rgba[i..i + 4].copy_from_slice(&[30, 64, 175, 255]);
-        }
-    }
-    tray_icon::Icon::from_rgba(rgba, 32, 32).expect("tray icon rgba")
+    let rgba = crate::icon::rgba(S);
+    tray_icon::Icon::from_rgba(rgba, S as u32, S as u32).expect("tray icon rgba")
 }
 
 impl AppTray {
@@ -75,7 +50,7 @@ impl AppTray {
         let icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_tooltip("Printer Action — Dot Matrix")
-            .with_icon(make_icon_rgba())
+            .with_icon(make_icon())
             .build()
             .map_err(|e| format!("tray build: {e}"))?;
 

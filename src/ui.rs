@@ -8,8 +8,7 @@
 //! if ui.add(ActionButton::primary(icons::ARROW_UP, "Maju 1 baris", "LF")).clicked() { ... }
 //! ```
 //!
-//! Catatan: riwayat/log TIDAK ditampilkan di UI (keputusan produk).
-//! Pengiriman dicatat ke file %TEMP%\printer-action.log via `App::push_log`.
+//! Riwayat log tampil di halaman Log dan dicatat ke %TEMP%\printer-action.log.
 
 use eframe::egui;
 
@@ -18,7 +17,8 @@ use eframe::egui;
 pub mod icons {
     pub use egui_phosphor::regular::{
         ARROW_DOWN, ARROW_UP, ARROWS_CLOCKWISE, CHECK_CIRCLE, EJECT_SIMPLE as EJECT,
-        EYE, GEAR, HOUSE, INFO, KEYBOARD, LIST_BULLETS, MINUS, PLUS, PRINTER, TRAY, WARNING_CIRCLE,
+        EYE, GEAR, HOUSE, INFO, KEYBOARD, LIST_BULLETS, MINUS, NOTE_PENCIL, PLUS, PRINTER, TRAY,
+        WARNING_CIRCLE,
     };
 }
 
