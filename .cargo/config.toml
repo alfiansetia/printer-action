@@ -1,0 +1,4 @@
+# Statically link the MSVC C runtime so the release exe is portable and does
+# not require VCRUNTIME140.dll / the VC++ Redistributable on the target PC.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
