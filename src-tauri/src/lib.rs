@@ -93,6 +93,7 @@ pub fn run() {
             commands::paper,
             commands::auto_select,
             commands::get_log,
+            commands::clear_log,
             commands::show_main,
             commands::set_mini,
         ])

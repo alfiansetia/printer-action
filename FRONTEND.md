@@ -17,6 +17,7 @@ Frontend tidak boleh mengakses printer/OS langsung — semua lewat bridge
 | `paper` | `action: PaperAction` | `PaperResult` | pakai selection backend (headless-safe); ditolak bila printer tak READY |
 | `auto_select` | — | `UiState` | pilih otomatis sekali (dot-matrix → default → pertama) |
 | `get_log` | — | `string` | 500 baris terakhir, urutan lama→baru |
+| `clear_log` | — | `string` | kosongkan file + tulis penanda; pesan hasil |
 | `show_main` | — | — | tampilkan jendela penuh (mini tidak diubah) |
 | `set_mini` | `visible: boolean` | — | tampil/sembunyi widget + emit `mini-changed` |
 

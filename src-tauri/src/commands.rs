@@ -68,6 +68,11 @@ pub const HOTKEYS: [(&str, &str); 5] = [
     ("Ctrl+Alt+M", "Widget melayang / jendela"),
 ];
 
+/// Batas file log: dipangkas otomatis bila lewat 1 MiB,
+/// 2000 baris terakhir dipertahankan (lihat `trim_log_file`).
+const LOG_MAX_BYTES: u64 = 1024 * 1024;
+const LOG_KEEP_LINES: usize = 2000;
+
 pub fn push_log(msg: &str) {
     use std::io::Write;
     let path = std::env::temp_dir().join("printer-action.log");
@@ -82,6 +87,29 @@ pub fn push_log(msg: &str) {
             .unwrap_or(0);
         let _ = writeln!(f, "[{}] {}", secs, msg);
     }
+    // Auto-clear berbasis ukuran: cek metadata murah tiap tulis,
+    // pangkas hanya saat kelebihan (bukan tiap baris).
+    if std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0) > LOG_MAX_BYTES {
+        trim_log_file(&path);
+    }
+}
+
+/// Pangkas file log ke `LOG_KEEP_LINES` baris terakhir (+ pengaman
+/// baris raksasa via batas char). Gagal baca/tulis = abaikan.
+fn trim_log_file(path: &std::path::Path) {
+    let Ok(content) = std::fs::read_to_string(path) else {
+        return;
+    };
+    let lines: Vec<&str> = content.lines().collect();
+    let start = lines.len().saturating_sub(LOG_KEEP_LINES);
+    let mut keep = lines[start..].join("\n");
+    keep.push('\n');
+    if keep.len() > LOG_MAX_BYTES as usize {
+        let cut = keep.len() - (LOG_MAX_BYTES as usize / 2);
+        let idx = keep.floor_char_boundary(cut);
+        keep = keep[idx..].to_string();
+    }
+    let _ = std::fs::write(path, keep);
 }
 
 #[tauri::command]
@@ -271,6 +299,19 @@ pub fn get_log() -> String {
     let content =
         std::fs::read_to_string(&path).unwrap_or_else(|_| "Belum ada aktivitas.".to_string());
     content.lines().rev().take(500).collect::<Vec<_>>().join("\n")
+}
+
+/// Kosongkan file log + tulis 1 baris penanda (tombol Bersihkan).
+#[tauri::command]
+pub fn clear_log() -> String {
+    let path = std::env::temp_dir().join("printer-action.log");
+    match std::fs::write(&path, "") {
+        Ok(_) => {
+            push_log("[INFO] Log dibersihkan dari aplikasi.");
+            "Log dibersihkan.".to_string()
+        }
+        Err(e) => format!("Gagal membersihkan log: {e}"),
+    }
 }
 
 #[tauri::command]

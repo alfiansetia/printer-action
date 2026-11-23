@@ -1,7 +1,7 @@
 /* Halaman Log: riwayat aksi dari %TEMP%\printer-action.log. */
 
 import { api } from "../api/backend";
-import { el } from "../ui/components";
+import { el, toast } from "../ui/components";
 import { icon } from "../ui/icons";
 
 function tagFor(line: string): { cls: string; tag: string } {
@@ -22,6 +22,9 @@ export function renderLog(root: HTMLElement): () => void {
   const row = el("div", { class: "field-row" });
   const refreshBtn = el("button", { class: "btn" }) as HTMLButtonElement;
   refreshBtn.innerHTML = `${icon("refresh", 15)}<span>Muat ulang</span>`;
+  const clearBtn = el("button", { class: "btn" }) as HTMLButtonElement;
+  clearBtn.innerHTML = `${icon("x", 15)}<span>Bersihkan</span>`;
+  clearBtn.title = "Kosongkan file log";
   const autoLab = el("label", { class: "check-row" });
   const auto = document.createElement("input");
   auto.type = "checkbox";
@@ -29,8 +32,12 @@ export function renderLog(root: HTMLElement): () => void {
   const autoTxt = el("span", { class: "small" });
   autoTxt.textContent = "Otomatis (2 dtk)";
   autoLab.append(auto, autoTxt);
-  row.append(refreshBtn, autoLab);
+  row.append(refreshBtn, clearBtn, autoLab);
   root.appendChild(row);
+
+  const note = el("div", { class: "small weak" });
+  note.textContent = "File otomatis dipangkas bila lewat 1 MB (2000 baris terakhir dipertahankan).";
+  root.appendChild(note);
 
   const list = el("div", { class: "log-list" });
   root.appendChild(list);
@@ -63,6 +70,13 @@ export function renderLog(root: HTMLElement): () => void {
   }
 
   refreshBtn.addEventListener("click", () => void load());
+  clearBtn.addEventListener("click", () => {
+    void (async () => {
+      const msg = await api.clearLog();
+      toast(msg, "ok");
+      await load();
+    })();
+  });
   void load();
   timer = window.setInterval(() => {
     if (auto.checked) void load();

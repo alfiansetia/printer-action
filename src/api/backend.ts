@@ -103,6 +103,9 @@ export const api = {
   getLog(): Promise<string> {
     return invoke("get_log");
   },
+  clearLog(): Promise<string> {
+    return invoke("clear_log");
+  },
   showMain(): Promise<void> {
     return invoke("show_main");
   },
