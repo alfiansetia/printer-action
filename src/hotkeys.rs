@@ -19,6 +19,7 @@ pub enum HotkeyAction {
     ReverseLine,
     FormFeed,
     ToggleWindow,
+    ToggleMini,
 }
 
 pub struct HotkeyHandle {
@@ -53,6 +54,11 @@ impl HotkeyHandle {
                 Modifiers::CONTROL | Modifiers::ALT,
                 Code::KeyH,
                 HotkeyAction::ToggleWindow,
+            ),
+            (
+                Modifiers::CONTROL | Modifiers::ALT,
+                Code::KeyM,
+                HotkeyAction::ToggleMini,
             ),
         ];
         let mut ids = Vec::new();
@@ -96,6 +102,7 @@ impl HotkeyHandle {
             ("Ctrl+Alt+Down", "Mundur 1 baris"),
             ("Ctrl+Alt+Right", "Form Feed"),
             ("Ctrl+Alt+H", "Tampil / sembunyi"),
+            ("Ctrl+Alt+M", "Widget melayang / jendela"),
         ]
     }
 }

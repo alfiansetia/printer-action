@@ -10,6 +10,7 @@ use tray_icon::{
 };
 
 pub const MENU_SHOW: &str = "tray_show";
+pub const MENU_MINI: &str = "tray_mini";
 pub const MENU_FWD: &str = "tray_fwd";
 pub const MENU_REV: &str = "tray_rev";
 pub const MENU_FF: &str = "tray_ff";
@@ -24,6 +25,8 @@ pub struct AppTray {
     pub item_printer: MenuItem,
     #[allow(dead_code)]
     pub item_show: MenuItem,
+    #[allow(dead_code)]
+    pub item_mini: MenuItem,
     #[allow(dead_code)]
     pub item_fwd: MenuItem,
     #[allow(dead_code)]
@@ -53,11 +56,12 @@ impl AppTray {
         // Diupdate via set_printer_info() setiap pilihan berubah.
         let item_printer = MenuItem::with_id(MENU_PRINTER, "Printer: ...", false, None);
         let item_show = MenuItem::with_id(MENU_SHOW, "Tampilkan window", true, None);
+        let item_mini = MenuItem::with_id(MENU_MINI, "Widget melayang", true, None);
         let item_fwd = MenuItem::with_id(MENU_FWD, "Maju 1 baris (LF)", true, None);
         let item_rev = MenuItem::with_id(MENU_REV, "Mundur 1 baris (ESC j)", true, None);
         let item_ff = MenuItem::with_id(MENU_FF, "Form Feed (FF)", true, None);
         let item_quit = MenuItem::with_id(MENU_QUIT, "Keluar", true, None);
-        menu.append_items(&[&item_printer, &item_show, &item_fwd, &item_rev, &item_ff, &item_quit])
+        menu.append_items(&[&item_printer, &item_show, &item_mini, &item_fwd, &item_rev, &item_ff, &item_quit])
             .map_err(|e| format!("tray menu: {e}"))?;
 
         let icon = TrayIconBuilder::new()
@@ -133,6 +137,7 @@ impl AppTray {
             icon,
             item_printer,
             item_show,
+            item_mini,
             item_fwd,
             item_rev,
             item_ff,

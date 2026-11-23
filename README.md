@@ -159,7 +159,8 @@ app tetap bisa dipakai via klik/tray, dan status tercatat di `%TEMP%\printer-act
 
 - Ikon biru-putih (gambar kertas) muncul di system tray saat app jalan.
 - **Klik kiri** = tampilkan window (selalu tampil, bukan toggle).
-- **Klik kanan** = menu: baris info printer terpilih, Tampilkan window, Maju 1 baris, Mundur 1 baris, Form Feed, Keluar.
+- **Klik kanan** = menu: baris info printer terpilih, Tampilkan window, Widget melayang, Maju 1 baris, Mundur 1 baris, Form Feed, Keluar.
+- **Widget melayang** = jendela mini borderless selalu-di-atas berisi 3 tombol instan (Maju/Mundur/Feed) + nama printer; geser dari nama printer untuk pindah; tombol Rumah = jendela penuh, tombol Min = sembunyi ke tray. Toggle via menu tray atau `Ctrl+Alt+M`.
 - **Tombol X** window = sembunyi ke tray (app + hotkey tetap hidup).
 - **Keluar beneran** hanya via menu tray → Keluar; event ini menghentikan proses langsung meski jendela tersembunyi.
 - Polling tray berjalan di thread terpisah, dan mutex Windows mencegah lebih dari satu instance aplikasi berjalan.

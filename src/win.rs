@@ -66,7 +66,7 @@ pub fn win_show() -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{
         BringWindowToTop, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
     };
-    if let Some(hwnd) = find_hwnd_by_title_part("Printer Action") {
+    if let Some(hwnd) = find_hwnd_by_title_part("Dot Matrix") {
         unsafe {
             let _ = ShowWindow(hwnd, SW_RESTORE);
             let _ = ShowWindow(hwnd, SW_SHOW);
@@ -85,7 +85,7 @@ pub fn win_show() -> bool {
 #[cfg(target_os = "windows")]
 pub fn win_hide() -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
-    if let Some(hwnd) = find_hwnd_by_title_part("Printer Action") {
+    if let Some(hwnd) = find_hwnd_by_title_part("Dot Matrix") {
         unsafe {
             let _ = ShowWindow(hwnd, SW_HIDE);
         }
@@ -100,6 +100,6 @@ pub fn win_hide() -> bool {
 #[allow(dead_code)]
 pub fn win_is_visible() -> Option<bool> {
     use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
-    find_hwnd_by_title_part("Printer Action")
+    find_hwnd_by_title_part("Dot Matrix")
         .map(|hwnd| unsafe { IsWindowVisible(hwnd).as_bool() })
 }

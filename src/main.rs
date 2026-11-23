@@ -46,6 +46,9 @@ struct App {
     visible: bool,
     page: Page,
     quit_requested: bool,
+    /// Mode widget melayang (window mini borderless always-on-top).
+    /// Saat aktif, window utama disembunyikan ke tray.
+    mini_mode: bool,
     /// Cache teks info printer terakhir yang dikirim ke tray
     /// (agar set_printer_info hanya dipanggil saat berubah).
     tray_printer_label: String,
@@ -94,6 +97,7 @@ impl App {
             visible: true,
             page: Page::Beranda,
             quit_requested: false,
+            mini_mode: false,
             tray_printer_label: String::new(),
         };
         if !has_hk {
@@ -259,6 +263,162 @@ impl App {
         }
     }
 
+    /// Alihkan mode widget melayang <-> jendela penuh.
+    /// Mini ON: window utama disembunyikan, widget tampil.
+    /// Mini OFF: widget ditutup, window utama ditampilkan.
+    fn toggle_mini(&mut self, ctx: &egui::Context) {
+        self.mini_mode = !self.mini_mode;
+        if self.mini_mode {
+            self.hide_window(ctx);
+            self.push_log("Mode widget melayang aktif.".to_string());
+        } else {
+            self.show_window(ctx);
+            self.push_log("Kembali ke jendela penuh.".to_string());
+        }
+    }
+
+    /// Nama pendek printer untuk label widget (dipotong bila panjang).
+    fn mini_printer_short(&self) -> String {
+        let name = self.printer_name();
+        if name.trim().is_empty() {
+            "(belum pilih)".to_string()
+        } else if name.chars().count() > 30 {
+            format!("{}…", name.chars().take(30).collect::<String>())
+        } else {
+            name
+        }
+    }
+
+    /// Render widget melayang: window kedua borderless, transparan,
+    /// always-on-top. Harus dipanggil tiap frame selama mini_mode aktif
+    /// (viewport immediate otomatis tertutup saat tidak dipanggil).
+    fn render_mini_widget(&mut self, ctx: &egui::Context) {
+        let builder = egui::ViewportBuilder::default()
+            // Judul TANPA "Dot Matrix" agar tidak tertukar dengan window
+            // utama saat dicari via EnumWindows (win.rs mencari "Dot Matrix").
+            .with_title("Printer Action Mini")
+            .with_inner_size([284.0, 122.0])
+            .with_min_inner_size([260.0, 110.0])
+            .with_resizable(false)
+            .with_decorations(false)
+            .with_transparent(true)
+            .with_always_on_top();
+        ctx.show_viewport_immediate(
+            egui::ViewportId::from_hash_of("printer_action_mini"),
+            builder,
+            |mini_ctx, _class| {
+                // Alt+F4 di widget = kembali ke tray (mini mati, utama tetap hidden).
+                if mini_ctx.input(|i| i.viewport().close_requested()) {
+                    self.mini_mode = false;
+                    return;
+                }
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE.fill(egui::Color32::TRANSPARENT))
+                    .show(mini_ctx, |ui| {
+                        egui::Frame::NONE
+                            .fill(ui.visuals().window_fill())
+                            .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
+                            .corner_radius(10)
+                            .inner_margin(8)
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    // Area drag: sisa lebar strip judul.
+                                    let reserve = 52.0;
+                                    let w = (ui.available_width() - reserve).max(40.0);
+                                    let (rect, resp) = ui.allocate_exact_size(
+                                        egui::vec2(w, 18.0),
+                                        egui::Sense::drag(),
+                                    );
+                                    ui.painter().text(
+                                        rect.left_center(),
+                                        egui::Align2::LEFT_CENTER,
+                                        self.mini_printer_short(),
+                                        egui::FontId::proportional(12.0),
+                                        ui.visuals().weak_text_color(),
+                                    );
+                                    if resp.drag_started() {
+                                        mini_ctx.send_viewport_cmd(
+                                            egui::ViewportCommand::StartDrag,
+                                        );
+                                    }
+                                    resp.on_hover_text("Geser untuk memindahkan widget");
+                                    // Kembali ke jendela penuh.
+                                    if ui
+                                        .small_button(format!("{}", icons::HOUSE))
+                                        .on_hover_text("Jendela penuh")
+                                        .clicked()
+                                    {
+                                        self.mini_mode = false;
+                                        self.show_window(mini_ctx);
+                                    }
+                                    // Sembunyi ke tray (widget + utama hidden).
+                                    if ui
+                                        .small_button(format!("{}", icons::MINUS))
+                                        .on_hover_text("Sembunyi ke tray")
+                                        .clicked()
+                                    {
+                                        self.mini_mode = false;
+                                    }
+                                });
+                                ui.add_space(2.0);
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 6.0;
+                                    let sz = egui::vec2(84.0, 48.0);
+                                    if ui
+                                        .add_sized(
+                                            sz,
+                                            egui::Button::new(
+                                                egui::RichText::new(format!(
+                                                    "{}\nMaju",
+                                                    icons::ARROW_UP
+                                                ))
+                                                .size(13.0),
+                                            ),
+                                        )
+                                        .on_hover_text("Maju 1 baris (LF)")
+                                        .clicked()
+                                    {
+                                        self.act_fwd_line();
+                                    }
+                                    if ui
+                                        .add_sized(
+                                            sz,
+                                            egui::Button::new(
+                                                egui::RichText::new(format!(
+                                                    "{}\nMundur",
+                                                    icons::ARROW_DOWN
+                                                ))
+                                                .size(13.0),
+                                            ),
+                                        )
+                                        .on_hover_text("Mundur 1 baris (ESC j)")
+                                        .clicked()
+                                    {
+                                        self.act_rev_line();
+                                    }
+                                    if ui
+                                        .add_sized(
+                                            sz,
+                                            egui::Button::new(
+                                                egui::RichText::new(format!(
+                                                    "{}\nFeed",
+                                                    icons::EJECT
+                                                ))
+                                                .size(13.0),
+                                            ),
+                                        )
+                                        .on_hover_text("Form Feed")
+                                        .clicked()
+                                    {
+                                        self.act_ff();
+                                    }
+                                });
+                            });
+                    });
+            },
+        );
+    }
+
     fn handle_external_events(&mut self, ctx: &egui::Context) {
         // 1) Hotkey global
         if self.hotkey_enabled {
@@ -270,6 +430,9 @@ impl App {
                         HotkeyAction::FormFeed => self.act_ff(),
                         HotkeyAction::ToggleWindow => {
                             self.toggle_window(ctx);
+                        }
+                        HotkeyAction::ToggleMini => {
+                            self.toggle_mini(ctx);
                         }
                     }
                 }
@@ -290,7 +453,12 @@ impl App {
                     // Selalu tampilkan (bukan toggle) supaya klik
                     // "Tampilkan" tidak mungkin salah arah menyembunyikan
                     // saat flag visible desync dari kondisi window asli.
+                    // Tampilkan = jendela penuh (widget mini dimatikan).
+                    self.mini_mode = false;
                     self.show_window(ctx);
+                }
+                tray::MENU_MINI => {
+                    self.toggle_mini(ctx);
                 }
                 tray::MENU_QUIT => {
                     self.quit_requested = true;
@@ -300,10 +468,11 @@ impl App {
             }
         }
         if left_click {
-            // Klik kiri = selalu tampilkan (bukan toggle): maksud user
-            // mengklik ikon saat hidden hampir pasti "tampilkan".
+            // Klik kiri = selalu tampilkan jendela penuh (bukan toggle):
+            // maksud user mengklik ikon saat hidden hampir pasti "tampilkan".
             // Ini menghilangkan bug toggle-desync dari arah show.
             // Sembunyikan tetap via X / hotkey Ctrl+Alt+H.
+            self.mini_mode = false;
             self.show_window(ctx);
         }
     }
@@ -679,6 +848,12 @@ impl eframe::App for App {
                 icons::INFO
             ));
         });
+
+        // Widget melayang dirender tiap frame selama mini_mode aktif.
+        // Viewport immediate otomatis tertutup saat tidak dipanggil lagi.
+        if self.mini_mode {
+            self.render_mini_widget(ctx);
+        }
     }
 }
 

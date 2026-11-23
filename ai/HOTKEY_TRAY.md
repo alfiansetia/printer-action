@@ -7,7 +7,8 @@
 | `Ctrl+Alt+Up` | Maju 1 baris (LF) | via `HotkeyAction::ForwardLine` |
 | `Ctrl+Alt+Down` | Mundur 1 baris (ESC j 36) | `HotkeyAction::ReverseLine` |
 | `Ctrl+Alt+Right` | Form Feed (FF) | `HotkeyAction::FormFeed` |
-| `Ctrl+Alt+H` | Tampil / sembunyi window | `HotkeyAction::ToggleWindow` |
+| `Ctrl+Alt+H` | Tampil / sembunyi window utama | `HotkeyAction::ToggleWindow` |
+| `Ctrl+Alt+M` | Widget melayang / jendela penuh | `HotkeyAction::ToggleMini` |
 
 - Implementasi: `src/hotkeys.rs` (`global-hotkey 0.6` + `winit`).
 - Daftarkan sekali di `App::new` via `HotkeyHandle::register()`. Simpan handle di App (drop = hotkey mati).
@@ -24,7 +25,8 @@
 | ID | Label | Efek |
 |---|---|---|
 | `tray_printer` | Printer: ... (info, disabled) | teks + tooltip diupdate otomatis ikut printer terpilih via `set_printer_info()` |
-| `tray_show` | Tampilkan window | selalu tampilkan: Win32 `ShowWindow` **langsung dari thread tray** (tidak nunggu update) + sinkron `ViewportCommand` saat update jalan |
+| `tray_show` | Tampilkan window | selalu tampilkan jendela penuh (matikan mini): Win32 `ShowWindow` **langsung dari thread tray** (tidak nunggu update) + sinkron `ViewportCommand` saat update jalan |
+| `tray_mini` | Widget melayang | toggle `mini_mode`: mini ON = utama hidden + widget tampil; mini OFF = widget tutup + utama tampil |
 | `tray_fwd` | Maju 1 baris (LF) | sama dengan tombol GUI |
 | `tray_rev` | Mundur 1 baris (ESC j) | sama dengan tombol GUI |
 | `tray_ff` | Form Feed (FF) | sama dengan tombol GUI |
