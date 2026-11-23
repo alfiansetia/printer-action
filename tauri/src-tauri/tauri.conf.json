@@ -1,0 +1,53 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Printer Action",
+  "version": "0.2.0",
+  "identifier": "com.printeraction.dotmatrix",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Printer Action — Dot Matrix",
+        "width": 1000,
+        "height": 760,
+        "minWidth": 860,
+        "minHeight": 640
+      },
+      {
+        "label": "mini",
+        "title": "Printer Action Mini",
+        "url": "mini.html",
+        "width": 300,
+        "height": 148,
+        "minWidth": 260,
+        "minHeight": 132,
+        "maxWidth": 380,
+        "maxHeight": 240,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "focus": false,
+        "resizable": false
+      }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ]
+  }
+}

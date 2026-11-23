@@ -1,0 +1,90 @@
+/* Kerangka aplikasi: sidebar + konten. Dipakai jendela utama saja. */
+
+#app { height: 100vh; }
+
+.app-shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) 1fr;
+  height: 100vh;
+}
+
+.sidebar {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4) var(--space-3);
+  gap: var(--space-2);
+  overflow-y: auto;
+}
+
+.sidebar .brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--space-2);
+}
+
+.sidebar .brand .brand-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.sidebar .brand strong { font-size: 15px; display: block; line-height: 1.2; }
+.sidebar .brand small { color: var(--text-weak); font-size: 11px; }
+
+.nav-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+  padding: var(--space-2) var(--space-2) 0;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-weak);
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.nav-item:hover { background: var(--surface-2); color: var(--text); }
+.nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav-item svg { flex: none; }
+
+.sidebar .side-foot {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-weak);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.content {
+  overflow-y: auto;
+  padding: var(--space-5) var(--space-6);
+  max-width: 920px;
+}
+
+.page-head { margin-bottom: var(--space-4); }
+.page-head h1 { display: flex; align-items: center; gap: var(--space-2); }
+.page-head p { color: var(--text-weak); margin: var(--space-1) 0 0; }

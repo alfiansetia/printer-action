@@ -1,0 +1,82 @@
+/* Design tokens: warna, jarak, radius, shadow. Satu-satunya tempat
+ * mengubah palet. Tema gelap via [data-theme="dark"] atau
+ * prefers-color-scheme saat [data-theme="auto"]. */
+
+:root {
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Inter", Roboto, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, "JetBrains Mono", monospace;
+
+  --accent: #1d4ed8;
+  --accent-strong: #1e40af;
+  --accent-soft: rgba(29, 78, 216, 0.12);
+  --ok: #166534;
+  --err: #991b1b;
+  --warn: #92400e;
+  --info: #1e40af;
+
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --surface-2: #eef1f6;
+  --border: #dfe4ec;
+  --text: #17233b;
+  --text-weak: #5b6b84;
+  --text-faint: #8b96ab;
+
+  --radius: 10px;
+  --radius-sm: 7px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
+  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.18);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --sidebar-w: 248px;
+  --topbar-h: 56px;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --accent: #5b8cff;
+  --accent-strong: #7aa5ff;
+  --accent-soft: rgba(91, 140, 255, 0.16);
+  --ok: #4ade80;
+  --err: #f87171;
+  --warn: #fbbf24;
+  --info: #60a5fa;
+
+  --bg: #0e1420;
+  --surface: #161e2e;
+  --surface-2: #1d2637;
+  --border: #2a3549;
+  --text: #e8edf5;
+  --text-weak: #a7b3c7;
+  --text-faint: #6d7a90;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-theme="auto"] {
+    color-scheme: dark;
+    --accent: #5b8cff;
+    --accent-strong: #7aa5ff;
+    --accent-soft: rgba(91, 140, 255, 0.16);
+    --ok: #4ade80;
+    --err: #f87171;
+    --warn: #fbbf24;
+    --info: #60a5fa;
+    --bg: #0e1420;
+    --surface: #161e2e;
+    --surface-2: #1d2637;
+    --border: #2a3549;
+    --text: #e8edf5;
+    --text-weak: #a7b3c7;
+    --text-faint: #6d7a90;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+  }
+}

@@ -1,0 +1,277 @@
+//! Tauri commands — kontrak dengan frontend, lihat `FRONTEND.md`.
+//! Semua aksi kertas headless (tray/hotkey) lewat `run_paper_action`
+///! agar log + event seragam.
+
+use crate::printer::{self, PrinterKind};
+use crate::state::{AppState, Selection};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrinterDto {
+    pub name: String,
+    pub port: String,
+    pub driver: String,
+    pub status_text: String,
+    pub detail_line: String,
+    pub debug_line: String,
+    pub jobs: u32,
+    pub kind: &'static str,
+    pub is_ready: bool,
+    pub is_default: bool,
+}
+
+fn kind_of(k: PrinterKind) -> &'static str {
+    match k {
+        PrinterKind::Ready => "ready",
+        PrinterKind::Busy => "busy",
+        PrinterKind::Paused => "paused",
+        PrinterKind::Offline => "offline",
+        PrinterKind::PaperOut => "paper",
+        PrinterKind::Error => "error",
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HotkeyDto {
+    pub combo: &'static str,
+    pub desc: &'static str,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UiState {
+    pub selection: Selection,
+    pub mm: f32,
+    pub n_lines: u32,
+    pub hotkey_enabled: bool,
+    pub hotkeys: Vec<HotkeyDto>,
+    pub mini_visible: bool,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PaperResult {
+    pub ok: bool,
+    pub message: String,
+    pub bytes: usize,
+    pub hex: String,
+}
+
+pub const HOTKEYS: [(&str, &str); 5] = [
+    ("Ctrl+Alt+Up", "Maju 1 baris"),
+    ("Ctrl+Alt+Down", "Mundur 1 baris"),
+    ("Ctrl+Alt+Right", "Form Feed"),
+    ("Ctrl+Alt+H", "Tampil / sembunyi"),
+    ("Ctrl+Alt+M", "Widget melayang / jendela"),
+];
+
+pub fn push_log(msg: &str) {
+    use std::io::Write;
+    let path = std::env::temp_dir().join("printer-action.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let _ = writeln!(f, "[{}] {}", secs, msg);
+    }
+}
+
+#[tauri::command]
+pub fn list_printers() -> Vec<PrinterDto> {
+    printer::list_printers_detailed()
+        .into_iter()
+        .map(|p| PrinterDto {
+            name: p.name.clone(),
+            port: p.port.clone(),
+            driver: p.driver.clone(),
+            status_text: p.status_text(),
+            detail_line: p.detail_line(),
+            debug_line: p.debug_line(),
+            jobs: p.jobs,
+            kind: kind_of(p.kind()),
+            is_ready: p.is_ready(),
+            is_default: p.is_default,
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub fn get_ui_state(app: AppHandle, state: State<AppState>) -> UiState {
+    let inner = state.inner.lock().unwrap();
+    UiState {
+        selection: inner.selection.clone(),
+        mm: inner.mm,
+        n_lines: inner.n_lines,
+        hotkey_enabled: inner.hotkey_enabled,
+        hotkeys: HOTKEYS
+            .iter()
+            .map(|(c, d)| HotkeyDto { combo: c, desc: d })
+            .collect(),
+        mini_visible: is_mini_visible(&app),
+    }
+}
+
+/// kind: "named" | "manual" | "none".
+#[tauri::command]
+pub fn set_selection(
+    app: AppHandle,
+    state: State<AppState>,
+    kind: String,
+    name: String,
+) -> UiState {
+    {
+        let mut inner = state.inner.lock().unwrap();
+        inner.selection = match kind.as_str() {
+            "named" => Selection::Named(name),
+            "manual" => Selection::Manual(name),
+            _ => Selection::None,
+        };
+    }
+    crate::tray::refresh_tray(&app);
+    get_ui_state(app, state)
+}
+
+#[tauri::command]
+pub fn set_mm(state: State<AppState>, mm: f32) {
+    state.inner.lock().unwrap().mm = mm.clamp(0.5, 200.0);
+}
+
+#[tauri::command]
+pub fn set_n_lines(state: State<AppState>, n: u32) {
+    state.inner.lock().unwrap().n_lines = n.clamp(1, 200);
+}
+
+#[tauri::command]
+pub fn set_hotkey_enabled(state: State<AppState>, enabled: bool) {
+    state.inner.lock().unwrap().hotkey_enabled = enabled;
+}
+
+/// Jalankan aksi kertas memakai pilihan backend (headless-safe).
+/// action: fwd_line | rev_line | ff | fwd_mm | rev_mm | fwd_n | rev_n
+#[tauri::command]
+pub fn paper(
+    app: AppHandle,
+    state: State<AppState>,
+    action: String,
+) -> Result<PaperResult, String> {
+    let (name, mm, n) = {
+        let inner = state.inner.lock().unwrap();
+        (AppState::printer_name(&inner), inner.mm, inner.n_lines)
+    };
+    if name.trim().is_empty() {
+        return Err("Pilih / isi nama printer dulu.".to_string());
+    }
+    let (bytes, label) = match action.as_str() {
+        "fwd_line" => (printer::cmd_line_feed(), "Maju-1-baris (LF)".to_string()),
+        "rev_line" => (
+            printer::cmd_reverse_line(),
+            "Mundur-1-baris (ESC j 36)".to_string(),
+        ),
+        "ff" => (printer::cmd_form_feed(), "FormFeed (FF)".to_string()),
+        "fwd_mm" => (
+            printer::build_forward_mm(mm),
+            format!("Maju-{mm:.1}mm"),
+        ),
+        "rev_mm" => (
+            printer::build_reverse_mm(mm),
+            format!("Mundur-{mm:.1}mm"),
+        ),
+        "fwd_n" => (
+            printer::cmd_forward_lines(n),
+            format!("Maju-{n}-baris"),
+        ),
+        "rev_n" => (
+            printer::cmd_reverse_lines(n),
+            format!("Mundur-{n}-baris"),
+        ),
+        other => return Err(format!("Aksi tidak dikenal: {other}")),
+    };
+    let hex = printer::hex_dump(&bytes);
+    let doc = format!("PrinterAction-{label}");
+    match printer::send_raw(&name, &bytes, &doc) {
+        Ok(sent) => {
+            let message = format!("OK: {label} -> {name} ({sent} byte)");
+            push_log(&format!("[OK] {label} -> [{hex}] ({sent})"));
+            let result = PaperResult {
+                ok: true,
+                message: message.clone(),
+                bytes: sent,
+                hex,
+            };
+            let _ = app.emit("paper-done", &result);
+            crate::tray::refresh_tray(&app);
+            Ok(result)
+        }
+        Err(e) => {
+            let message = format!("GAGAL: {label} — {e}");
+            push_log(&format!("[GAGAL] {label} : {e}"));
+            let result = PaperResult {
+                ok: false,
+                message: message.clone(),
+                bytes: 0,
+                hex,
+            };
+            let _ = app.emit("paper-done", &result);
+            crate::tray::refresh_tray(&app);
+            Err(message)
+        }
+    }
+}
+
+/// Pilih otomatis saat pertama kali: tebak dot-matrix (LX-310 dsb),
+/// lalu printer default Windows, lalu printer pertama. Paritas dengan app lama.
+#[tauri::command]
+pub fn auto_select(app: AppHandle, state: State<AppState>) -> UiState {
+    let has = {
+        !matches!(
+            state.inner.lock().unwrap().selection,
+            Selection::None
+        )
+    };
+    if !has {
+        let printers = printer::list_printers_detailed();
+        let pick = printer::guess_dotmatrix(&printers)
+            .and_then(|i| printers.get(i))
+            .or_else(|| printers.iter().find(|p| p.is_default))
+            .or_else(|| printers.first())
+            .map(|p| p.name.clone());
+        if let Some(name) = pick {
+            state.inner.lock().unwrap().selection = Selection::Named(name);
+            crate::tray::refresh_tray(&app);
+        }
+    }
+    get_ui_state(app, state)
+}
+
+#[tauri::command]
+pub fn get_log() -> String {
+    let path = std::env::temp_dir().join("printer-action.log");
+    let content =
+        std::fs::read_to_string(&path).unwrap_or_else(|_| "Belum ada aktivitas.".to_string());
+    content.lines().rev().take(500).collect::<Vec<_>>().join("\n")
+}
+
+#[tauri::command]
+pub fn show_main(app: AppHandle) {
+    crate::tray::show_main(&app);
+}
+
+#[tauri::command]
+pub fn set_mini(app: AppHandle, visible: bool) {
+    crate::tray::set_mini(&app, visible);
+    let _ = app.emit("mini-changed", visible);
+}
+
+pub fn is_mini_visible(app: &AppHandle) -> bool {
+    app.get_webview_window("mini")
+        .map(|w| w.is_visible().unwrap_or(false))
+        .unwrap_or(false)
+}

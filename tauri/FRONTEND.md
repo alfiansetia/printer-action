@@ -1,0 +1,43 @@
+# Kontrak Frontend ↔ Backend (Tauri)
+
+Satu-satunya permukaan API adalah **Tauri commands** + **events** di bawah.
+Frontend tidak boleh mengakses printer/OS langsung — semua lewat bridge
+`src/api/backend.ts`.
+
+## Commands (Rust `src-tauri/src/commands.rs`)
+
+| Command | Args | Return | Keterangan |
+|---|---|---|---|
+| `list_printers` | — | `PrinterDto[]` | EnumPrinters level 2 + refresh angka live |
+| `get_ui_state` | — | `UiState` | selection, mm, nLines, hotkeyEnabled, hotkeys, miniVisible |
+| `set_selection` | `kind: "named"\|"manual"\|"none"`, `name: string` | `UiState` | sekaligus refresh tray |
+| `set_mm` | `mm: number` | — | clamp 0.5–200 |
+| `set_n_lines` | `n: number` | — | clamp 1–200 |
+| `set_hotkey_enabled` | `enabled: boolean` | — | gate hotkey global |
+| `paper` | `action: PaperAction` | `PaperResult` | pakai selection backend (headless-safe) |
+| `auto_select` | — | `UiState` | pilih otomatis sekali (dot-matrix → default → pertama) |
+| `get_log` | — | `string` | 500 baris terakhir, urutan lama→baru |
+| `show_main` | — | — | tampilkan jendela penuh + matikan mini |
+| `set_mini` | `visible: boolean` | — | tampil/sembunyi widget |
+
+`PaperAction = fwd_line | rev_line | ff | fwd_mm | rev_mm | fwd_n | rev_n`
+
+`PrinterDto`: `name, port, driver, statusText, detailLine, debugLine,
+jobs, kind (ready|busy|paused|offline|paper|error), isReady, isDefault`
+(camelCase — serde `rename_all`).
+
+`Selection` (Rust externally tagged): `{ named: string } | { manual: string } | "none"`.
+Helper `selKind()` / `selName()` di `backend.ts`.
+
+## Events (backend → frontend)
+
+| Event | Payload | Keterangan |
+|---|---|---|
+| `paper-done` | `PaperResult { ok, message, bytes, hex }` | emit setiap aksi kertas (tombol/tray/hotkey) |
+| `mini-changed` | `boolean` | visibilitas widget berubah |
+
+## Aturan tambah command baru
+
+1. Tambah `#[tauri::command]` di `commands.rs` + daftarkan di `generate_handler!` (`lib.rs`).
+2. Tambah wrapper + tipe di `src/api/backend.ts`.
+3. Update tabel di file ini.

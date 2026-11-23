@@ -1,0 +1,159 @@
+/* Komponen reusable: tombol, kartu, badge, input, section, toast.
+ * Dipakai lewat factory di `ui/components.ts` — jangan tiru markup
+ * manual di views, pakai factory agar konsisten. */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  padding: 8px 14px;
+  font-size: 13.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, transform 0.05s;
+}
+
+.btn:hover { background: var(--surface-2); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--accent-strong); }
+
+.btn-big {
+  flex-direction: column;
+  gap: 2px;
+  min-width: 150px;
+  min-height: 58px;
+  padding: 10px 12px;
+}
+.btn-big .btn-hint { font-size: 11px; font-weight: 400; opacity: 0.75; }
+.btn-primary .btn-hint { opacity: 0.85; }
+
+.btn-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--space-4);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 var(--space-3);
+  color: var(--text);
+}
+.section-head:first-child { margin-top: 0; }
+.section-head svg { color: var(--accent); }
+.section-head h2 { font-size: 14px; }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.badge .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.badge-ready { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.badge-busy { color: var(--info); background: color-mix(in srgb, var(--info) 14%, transparent); }
+.badge-paused, .badge-paper { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.badge-offline { color: var(--text-weak); background: var(--surface-2); }
+.badge-error { color: var(--err); background: color-mix(in srgb, var(--err) 12%, transparent); }
+
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.field-row label { font-weight: 600; font-size: 13px; }
+
+input[type="text"], select, input[type="number"] {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: 7px 10px;
+  min-width: 0;
+}
+input[type="text"]:focus, select:focus { border-color: var(--accent); outline: none; }
+
+select { max-width: 420px; }
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  user-select: none;
+}
+.check-row input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13.5px;
+  margin-top: var(--space-3);
+}
+.status-line.ok { color: var(--ok); }
+.status-line.err { color: var(--err); }
+
+.hr { border: 0; border-top: 1px solid var(--border); margin: var(--space-4) 0; }
+
+.empty {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-5);
+  text-align: center;
+  color: var(--text-weak);
+}
+
+#toast-host {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  z-index: 50;
+  max-width: 360px;
+}
+
+.toast {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--info);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  padding: 10px 14px;
+  font-size: 13px;
+  animation: toast-in 0.18s ease-out;
+}
+.toast.ok { border-left-color: var(--ok); }
+.toast.err { border-left-color: var(--err); }
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}

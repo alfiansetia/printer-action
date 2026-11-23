@@ -1,2 +1,5 @@
 /target
 /dist
+tauri/node_modules
+tauri/dist
+tauri/src-tauri/target
