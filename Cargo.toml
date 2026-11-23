@@ -1,0 +1,27 @@
+[package]
+name = "printer-action"
+version = "0.2.0"
+edition = "2021"
+description = "Tombol virtual maju/mundur kertas untuk printer dot-matrix (Epson LX-310 dkk) via ESC/P RAW di Windows"
+authors = ["printer-action"]
+
+[dependencies]
+eframe = "0.32"
+egui = "0.32"
+egui-phosphor = "0.10"
+raw-printer = "0.1"
+tray-icon = "0.19"
+global-hotkey = "0.6"
+winit = "0.30"
+windows = { version = "0.58", features = [
+    "Win32_Graphics_Printing",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Foundation",
+] }
+
+[profile.release]
+opt-level = 2
+strip = true
+# Tanpa console hitam di release: diatur via atribut di src/main.rs:
+# #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
