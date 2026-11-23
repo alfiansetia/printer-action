@@ -49,6 +49,9 @@ struct App {
     /// Mode widget melayang (window mini borderless always-on-top).
     /// Saat aktif, window utama disembunyikan ke tray.
     mini_mode: bool,
+    /// Penanda log sekali per aktivasi widget (diagnosis: apakah
+    /// viewport mini benar-benar ter-render).
+    mini_painted: bool,
     /// Cache teks info printer terakhir yang dikirim ke tray
     /// (agar set_printer_info hanya dipanggil saat berubah).
     tray_printer_label: String,
@@ -98,6 +101,7 @@ impl App {
             page: Page::Beranda,
             quit_requested: false,
             mini_mode: false,
+            mini_painted: false,
             tray_printer_label: String::new(),
         };
         if !has_hk {
@@ -269,6 +273,7 @@ impl App {
     fn toggle_mini(&mut self, ctx: &egui::Context) {
         self.mini_mode = !self.mini_mode;
         if self.mini_mode {
+            self.mini_painted = false; // log ulang tiap aktivasi
             self.hide_window(ctx);
             self.push_log("Mode widget melayang aktif.".to_string());
         } else {
@@ -289,9 +294,15 @@ impl App {
         }
     }
 
-    /// Render widget melayang: window kedua borderless, transparan,
-    /// always-on-top. Harus dipanggil tiap frame selama mini_mode aktif
-    /// (viewport immediate otomatis tertutup saat tidak dipanggil).
+    /// Render widget melayang: window kedua borderless, opaque,
+    /// always-on-top, tanpa tombol taskbar. Harus dipanggil tiap frame
+    /// selama mini_mode aktif (viewport immediate otomatis tertutup
+    /// saat tidak dipanggil).
+    ///
+    /// CATATAN: sengaja OPAQUE (tanpa with_transparent) karena swapchain
+    /// transparan wgpu bermasalah di sebagian GPU/PC (window bisa tidak
+    /// muncul sama sekali). Kartu tetap terlihat melayang karena
+    /// borderless + always-on-top.
     fn render_mini_widget(&mut self, ctx: &egui::Context) {
         let builder = egui::ViewportBuilder::default()
             // Judul TANPA "Dot Matrix" agar tidak tertukar dengan window
@@ -301,20 +312,28 @@ impl App {
             .with_min_inner_size([260.0, 110.0])
             .with_resizable(false)
             .with_decorations(false)
-            .with_transparent(true)
+            .with_taskbar(false)
             .with_always_on_top();
         ctx.show_viewport_immediate(
             egui::ViewportId::from_hash_of("printer_action_mini"),
             builder,
-            |mini_ctx, _class| {
+            |mini_ctx, class| {
+                if !self.mini_painted {
+                    self.mini_painted = true;
+                    let kind = if matches!(class, egui::ViewportClass::Embedded) {
+                        "Embedded"
+                    } else {
+                        "Native"
+                    };
+                    self.push_log(format!("Widget mini ter-render (class={kind})."));
+                }
                 // Alt+F4 di widget = kembali ke tray (mini mati, utama tetap hidden).
                 if mini_ctx.input(|i| i.viewport().close_requested()) {
                     self.mini_mode = false;
+                    self.push_log("Widget mini ditutup (close_requested).".to_string());
                     return;
                 }
-                egui::CentralPanel::default()
-                    .frame(egui::Frame::NONE.fill(egui::Color32::TRANSPARENT))
-                    .show(mini_ctx, |ui| {
+                egui::CentralPanel::default().show(mini_ctx, |ui| {
                         egui::Frame::NONE
                             .fill(ui.visuals().window_fill())
                             .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
