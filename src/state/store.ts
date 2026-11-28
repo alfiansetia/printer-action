@@ -27,6 +27,7 @@ export interface StoreState {
   hotkeyEnabled: boolean;
   hotkeys: HotkeyDto[];
   miniVisible: boolean;
+  miniScale: number;
   status: StatusMsg | null;
   loading: boolean;
 }
@@ -41,6 +42,7 @@ const initial: StoreState = {
   hotkeyEnabled: true,
   hotkeys: [],
   miniVisible: false,
+  miniScale: 1,
   status: null,
   loading: true,
 };
@@ -50,6 +52,7 @@ class Store {
   private listeners = new Set<Listener>();
   private paperUnlisten: (() => void) | null = null;
   private miniUnlisten: (() => void) | null = null;
+  private scaleUnlisten: (() => void) | null = null;
 
   subscribe(fn: Listener): () => void {
     this.listeners.add(fn);
@@ -83,6 +86,7 @@ class Store {
         hotkeyEnabled: ui.hotkeyEnabled,
         hotkeys: ui.hotkeys,
         miniVisible: ui.miniVisible,
+        miniScale: ui.miniScale ?? 1,
         loading: false,
       });
     } catch (e) {
@@ -101,6 +105,11 @@ class Store {
     if (!this.miniUnlisten) {
       this.miniUnlisten = await api.onMiniChanged((v) => {
         this.set({ miniVisible: v });
+      });
+    }
+    if (!this.scaleUnlisten) {
+      this.scaleUnlisten = await api.onMiniScale((v) => {
+        if (typeof v === "number" && isFinite(v)) this.set({ miniScale: v });
       });
     }
   }
@@ -172,6 +181,11 @@ class Store {
       this.set({ status: { ok: false, message } });
       toast(message, "err");
     }
+  }
+
+  async setMiniScale(scale: number): Promise<void> {
+    const v = await api.setMiniScale(scale);
+    this.set({ miniScale: v });
   }
 
   async setMini(visible: boolean): Promise<void> {

@@ -17,6 +17,7 @@ pub const ID_MINI: &str = "tray_mini";
 pub const ID_FWD: &str = "tray_fwd";
 pub const ID_REV: &str = "tray_rev";
 pub const ID_FF: &str = "tray_ff";
+pub const ID_RFF: &str = "tray_rff";
 pub const ID_QUIT: &str = "tray_quit";
 
 /// Handle yang harus hidup selama app jalan (untuk update teks/tooltip).
@@ -25,6 +26,7 @@ pub struct TrayHandles {
     pub fwd: MenuItem<tauri::Wry>,
     pub rev: MenuItem<tauri::Wry>,
     pub ff: MenuItem<tauri::Wry>,
+    pub rff: MenuItem<tauri::Wry>,
     pub tray: TrayIcon<tauri::Wry>,
 }
 
@@ -46,14 +48,21 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
-    let ff = MenuItem::with_id(app, ID_FF, "Form Feed (FF)", true, None::<&str>)?;
+    let ff = MenuItem::with_id(app, ID_FF, "Feed maju 1 halaman (FF)", true, None::<&str>)?;
+    let rff = MenuItem::with_id(
+        app,
+        ID_RFF,
+        "Feed mundur 1 halaman",
+        true,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, ID_QUIT, "Keluar", true, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(
         app,
         &[
-            &info, &sep1, &show, &mini, &sep2, &fwd, &rev, &ff, &quit,
+            &info, &sep1, &show, &mini, &sep2, &fwd, &rev, &ff, &rff, &quit,
         ],
     )?;
 
@@ -81,6 +90,7 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         fwd,
         rev,
         ff,
+        rff,
         tray,
     });
     Ok(())
@@ -90,10 +100,11 @@ fn handle_menu(app: &AppHandle, id: &str) {
     match id {
         ID_SHOW => show_main(app),
         ID_MINI => toggle_mini(app),
-        ID_FWD | ID_REV | ID_FF => {
+        ID_FWD | ID_REV | ID_FF | ID_RFF => {
             let action = match id {
                 ID_FWD => "fwd_line",
                 ID_REV => "rev_line",
+                ID_RFF => "rev_ff",
                 _ => "ff",
             };
             let st = app.state::<AppState>();
@@ -174,6 +185,7 @@ pub fn refresh_tray(app: &AppHandle) {
     let _ = handles.fwd.set_enabled(can);
     let _ = handles.rev.set_enabled(can);
     let _ = handles.ff.set_enabled(can);
+    let _ = handles.rff.set_enabled(can);
 }
 
 /// Boleh kirim aksi kertas? Cerminan `canPrintTarget` di frontend:

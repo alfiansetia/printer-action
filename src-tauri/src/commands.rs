@@ -49,6 +49,7 @@ pub struct UiState {
     pub hotkey_enabled: bool,
     pub hotkeys: Vec<HotkeyDto>,
     pub mini_visible: bool,
+    pub mini_scale: f32,
 }
 
 #[derive(Clone, Serialize)]
@@ -60,13 +61,29 @@ pub struct PaperResult {
     pub hex: String,
 }
 
-pub const HOTKEYS: [(&str, &str); 5] = [
+pub const HOTKEYS: [(&str, &str); 6] = [
     ("Ctrl+Alt+Up", "Maju 1 baris"),
     ("Ctrl+Alt+Down", "Mundur 1 baris"),
-    ("Ctrl+Alt+Right", "Form Feed"),
+    ("Ctrl+Alt+Right", "Feed maju 1 halaman (FF)"),
+    ("Ctrl+Alt+Left", "Feed mundur 1 halaman"),
     ("Ctrl+Alt+H", "Tampil / sembunyi"),
     ("Ctrl+Alt+M", "Widget melayang / jendela"),
 ];
+
+/// Ukuran dasar widget mini (px logis) — dikali mini_scale.
+/// Layout ikon sebaris: ramping agar tidak menutupi layar.
+pub const MINI_BASE_W: f64 = 272.0;
+pub const MINI_BASE_H: f64 = 116.0;
+
+/// Terapkan skala ke window mini (dipakai saat startup tak perlu —
+/// cukup saat user ubah di Pengaturan; mini menerapkan zoom CSS sendiri).
+fn apply_mini_size(app: &AppHandle, scale: f32) {
+    use tauri::LogicalSize;
+    if let Some(w) = app.get_webview_window("mini") {
+        let s = scale.clamp(0.6, 1.6) as f64;
+        let _ = w.set_size(LogicalSize::new(MINI_BASE_W * s, MINI_BASE_H * s));
+    }
+}
 
 /// Batas file log: dipangkas otomatis bila lewat 1 MiB,
 /// 2000 baris terakhir dipertahankan (lihat `trim_log_file`).
@@ -144,6 +161,7 @@ pub fn get_ui_state(app: AppHandle, state: State<AppState>) -> UiState {
             .map(|(c, d)| HotkeyDto { combo: c, desc: d })
             .collect(),
         mini_visible: is_mini_visible(&app),
+        mini_scale: inner.mini_scale,
     }
 }
 
@@ -189,8 +207,23 @@ pub fn set_hotkey_enabled(state: State<AppState>, enabled: bool) {
     AppState::save_settings(&inner);
 }
 
+/// Skala widget melayang (0.6–1.6). Disimpan + window mini di-resize
+/// + emit `mini-scale` agar widget menerapkan zoom CSS seketika.
+#[tauri::command]
+pub fn set_mini_scale(app: AppHandle, state: State<AppState>, scale: f32) -> f32 {
+    let scaled = scale.clamp(0.6, 1.6);
+    {
+        let mut inner = state.inner.lock().unwrap();
+        inner.mini_scale = scaled;
+        AppState::save_settings(&inner);
+    }
+    apply_mini_size(&app, scaled);
+    let _ = app.emit("mini-scale", scaled);
+    scaled
+}
+
 /// Jalankan aksi kertas memakai pilihan backend (headless-safe).
-/// action: fwd_line | rev_line | ff | fwd_mm | rev_mm | fwd_n | rev_n
+/// action: fwd_line | rev_line | ff | rev_ff | fwd_mm | rev_mm | fwd_n | rev_n
 #[tauri::command]
 pub fn paper(
     app: AppHandle,
@@ -224,7 +257,11 @@ pub fn paper(
             printer::cmd_reverse_line(),
             "Mundur-1-baris (ESC j 36)".to_string(),
         ),
-        "ff" => (printer::cmd_form_feed(), "FormFeed (FF)".to_string()),
+        "ff" => (printer::cmd_form_feed(), "Feed-Maju-1-halaman (FF)".to_string()),
+        "rev_ff" => (
+            printer::cmd_reverse_form_feed(),
+            format!("Feed-Mundur-1-halaman ({}x ESC j)", printer::LINES_PER_FORM),
+        ),
         "fwd_mm" => (
             printer::build_forward_mm(mm),
             format!("Maju-{mm:.1}mm"),

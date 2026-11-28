@@ -35,6 +35,7 @@ fn register_hotkeys(app: &AppHandle) {
         ("ctrl+alt+ArrowUp", "fwd_line"),
         ("ctrl+alt+ArrowDown", "rev_line"),
         ("ctrl+alt+ArrowRight", "ff"),
+        ("ctrl+alt+ArrowLeft", "rev_ff"),
     ];
     for (shortcut, action) in pairs {
         let action = action.to_string();
@@ -90,6 +91,7 @@ pub fn run() {
             commands::set_mm,
             commands::set_n_lines,
             commands::set_hotkey_enabled,
+            commands::set_mini_scale,
             commands::paper,
             commands::auto_select,
             commands::get_log,

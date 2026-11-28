@@ -22,6 +22,8 @@ pub struct StateInner {
     pub mm: f32,
     pub n_lines: u32,
     pub hotkey_enabled: bool,
+    /// Skala widget melayang (1.0 = normal). Diatur di Pengaturan.
+    pub mini_scale: f32,
 }
 
 impl Default for StateInner {
@@ -31,6 +33,7 @@ impl Default for StateInner {
             mm: 5.0,
             n_lines: 3,
             hotkey_enabled: true,
+            mini_scale: 1.0,
         }
     }
 }
@@ -85,6 +88,11 @@ impl AppState {
             Some(mut v) => {
                 v.mm = v.mm.clamp(0.5, 200.0);
                 v.n_lines = v.n_lines.clamp(1, 200);
+                v.mini_scale = if v.mini_scale.is_finite() {
+                    v.mini_scale.clamp(0.6, 1.6)
+                } else {
+                    1.0
+                };
                 v
             }
             None => StateInner::default(),
@@ -123,6 +131,7 @@ mod tests {
             mm: 999.0, // di luar rentang → dijepit saat load
             n_lines: 0,
             hotkey_enabled: false,
+            mini_scale: 9.0, // di luar rentang → dijepit ke 1.6
         };
         AppState::save_settings(&src);
         let back = AppState::load_settings();
@@ -130,6 +139,7 @@ mod tests {
         assert_eq!(back.mm, 200.0);
         assert_eq!(back.n_lines, 1);
         assert!(!back.hotkey_enabled);
+        assert_eq!(back.mini_scale, 1.6);
 
         let _ = std::fs::remove_dir_all(&dir);
         std::env::remove_var("PRINTER_ACTION_SETTINGS");

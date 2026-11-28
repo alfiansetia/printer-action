@@ -24,19 +24,20 @@
         "label": "mini",
         "title": "Printer Action Mini",
         "url": "mini.html",
-        "width": 300,
-        "height": 148,
-        "minWidth": 260,
-        "minHeight": 132,
-        "maxWidth": 380,
-        "maxHeight": 240,
+        "width": 272,
+        "height": 116,
+        "minWidth": 180,
+        "minHeight": 90,
+        "maxWidth": 480,
+        "maxHeight": 300,
         "decorations": false,
         "transparent": true,
+        "shadow": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "visible": true,
         "focus": false,
-        "resizable": false
+        "resizable": true
       }
     ],
     "security": { "csp": null }

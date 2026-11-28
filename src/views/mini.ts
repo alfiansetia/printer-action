@@ -1,17 +1,39 @@
-/* Widget melayang (mini.html): 3 tombol instan + drag + expand/hide.
+/* Widget melayang (mini.html): 4 tombol instan + drag + expand/hide.
  * Window frameless; drag = mousedown → startDragging (perintah eksplisit,
- * tidak tergantung hit-test) + region native sebagai cadangan. */
+ * tidak tergantung hit-test) + region native sebagai cadangan.
+ * Skala widget (zoom + ukuran window) mengikuti Pengaturan → backend
+ * (`mini-scale`), diterapkan live di sini. */
 
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { LogicalSize } from "@tauri-apps/api/dpi";
+import { listen } from "@tauri-apps/api/event";
 import { api, canPrintTarget, selKind, selName, type PaperAction } from "../api/backend";
 import { el } from "../ui/components";
 import { icon, type IconName } from "../ui/icons";
+
+/** Ukuran dasar window mini — harus sama dengan MINI_BASE_W/H di backend. */
+const BASE_W = 272;
+const BASE_H = 116;
 
 async function paper(action: PaperAction): Promise<void> {
   try {
     await api.paper(action);
   } catch {
     /* status terlihat di jendela utama; widget tetap ringan */
+  }
+}
+
+/** Terapkan skala widget: zoom CSS + samakan ukuran window.
+ * Resize window penting saat startup: window dibuka seukuran default
+ * tauri.conf, sedangkan isi di-zoom ke skala tersimpan — tanpa ini
+ * sisa area transparan muncul di bawah/kanan widget. */
+let appliedScale = 0;
+function applyScale(scale: number, win: ReturnType<typeof getCurrentWindow>): void {
+  const s = Math.min(1.6, Math.max(0.6, scale || 1));
+  document.body.style.setProperty("zoom", String(s));
+  if (Math.abs(s - appliedScale) > 0.001) {
+    appliedScale = s;
+    void win.setSize(new LogicalSize(BASE_W * s, BASE_H * s)).catch(() => {});
   }
 }
 
@@ -87,20 +109,24 @@ export function renderMini(mount: HTMLElement): () => void {
   top.appendChild(mkIcon("minus", "Sembunyi ke tray", () => void api.setMini(false)));
   card.appendChild(top);
 
-  // Tiga tombol instan. Default terkunci sampai polling pertama
-  // memastikan printer READY (jangan bisa dipencet saat offline).
+  // 4 tombol ikon saja (tanpa label teks) agar widget ramping.
+  // Default terkunci sampai polling pertama memastikan printer READY
+  // (jangan bisa dipencet saat offline). Tooltip menjelaskan tiap aksi.
   const actions = el("div", { class: "mini-actions" });
-  const defs: { icon: IconName; label: string; sub: string; act: PaperAction }[] = [
-    { icon: "up", label: "Maju", sub: "1 baris", act: "fwd_line" },
-    { icon: "down", label: "Mundur", sub: "1 baris", act: "rev_line" },
-    { icon: "eject", label: "Feed", sub: "form feed", act: "ff" },
+  const defs: { icon: IconName; tip: string; act: PaperAction; flip?: boolean }[] = [
+    { icon: "up", tip: "Maju 1 baris (LF)", act: "fwd_line" },
+    { icon: "down", tip: "Mundur 1 baris (ESC j)", act: "rev_line" },
+    { icon: "eject", tip: "Feed maju 1 halaman (FF)", act: "ff" },
+    { icon: "eject", tip: "Feed mundur 1 halaman (66× ESC j)", act: "rev_ff", flip: true },
   ];
   const btns: HTMLButtonElement[] = [];
   for (const d of defs) {
-    const b = el("button", { class: "mini-btn" }) as HTMLButtonElement;
-    b.innerHTML = `${icon(d.icon, 20)}<span></span><small></small>`;
-    (b.querySelector("span") as HTMLElement).textContent = d.label;
-    (b.querySelector("small") as HTMLElement).textContent = d.sub;
+    const b = el("button", {
+      class: "mini-btn" + (d.flip ? " flip-y" : ""),
+      title: d.tip,
+      "aria-label": d.tip,
+    }) as HTMLButtonElement;
+    b.innerHTML = icon(d.icon, 20);
     b.disabled = true;
     b.addEventListener("click", () => void paper(d.act));
     actions.appendChild(b);
@@ -116,6 +142,7 @@ export function renderMini(mount: HTMLElement): () => void {
     syncTheme();
     try {
       const [ui, printers] = await Promise.all([api.getUiState(), api.listPrinters()]);
+      if (typeof ui.miniScale === "number") applyScale(ui.miniScale, win);
       const sel = ui.selection;
       const name = selName(sel).trim();
       if (sel === "none" || !name) {
@@ -138,9 +165,9 @@ export function renderMini(mount: HTMLElement): () => void {
         }
       }
       const can = canPrintTarget(sel, printers);
-      for (const b of btns) {
-        b.disabled = !can;
-        b.title = can ? "" : "Terkunci: printer offline / belum dipilih";
+      for (let i = 0; i < btns.length; i++) {
+        btns[i].disabled = !can;
+        btns[i].title = can ? defs[i].tip : `Terkunci: printer offline / belum dipilih — ${defs[i].tip}`;
       }
     } catch {
       /* biarkan kunci; coba lagi interval berikut */
@@ -149,5 +176,13 @@ export function renderMini(mount: HTMLElement): () => void {
 
   void refresh();
   const timer = window.setInterval(() => void refresh(), 2000);
-  return () => window.clearInterval(timer);
+  // Skala dari Pengaturan diterapkan seketika (tanpa tunggu polling).
+  let unlisten: (() => void) | null = null;
+  void listen<number>("mini-scale", (e) => applyScale(e.payload, win)).then((fn) => {
+    unlisten = fn;
+  });
+  return () => {
+    window.clearInterval(timer);
+    unlisten?.();
+  };
 }

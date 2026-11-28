@@ -34,6 +34,7 @@ export interface UiState {
   hotkeyEnabled: boolean;
   hotkeys: HotkeyDto[];
   miniVisible: boolean;
+  miniScale: number;
 }
 
 export interface PaperResult {
@@ -47,6 +48,7 @@ export type PaperAction =
   | "fwd_line"
   | "rev_line"
   | "ff"
+  | "rev_ff"
   | "fwd_mm"
   | "rev_mm"
   | "fwd_n"
@@ -97,6 +99,9 @@ export const api = {
   setHotkeyEnabled(enabled: boolean): Promise<void> {
     return invoke("set_hotkey_enabled", { enabled });
   },
+  setMiniScale(scale: number): Promise<number> {
+    return invoke("set_mini_scale", { scale });
+  },
   paper(action: PaperAction): Promise<PaperResult> {
     return invoke("paper", { action });
   },
@@ -117,5 +122,8 @@ export const api = {
   },
   onMiniChanged(cb: (v: boolean) => void): Promise<UnlistenFn> {
     return listen<boolean>("mini-changed", (e) => cb(e.payload));
+  },
+  onMiniScale(cb: (v: number) => void): Promise<UnlistenFn> {
+    return listen<number>("mini-scale", (e) => cb(e.payload));
   },
 };

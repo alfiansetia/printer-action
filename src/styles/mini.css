@@ -1,29 +1,34 @@
-/* Widget melayang (mini.html): window transparan, kartu kecil,
- * area drag, tombol sentuh besar. */
+/* Widget melayang (mini.html): window transparan, kartu ikon ramping
+ * sebaris (tanpa label teks) agar tidak menutupi layar.
+ * Kartu mengisi penuh window (tanpa gutter transparan) + tanpa shadow
+ * agar tidak terlihat "bayangan" aneh di belakangnya. */
 
-.mini-body {
+html { background: transparent; }
+
+body.mini-body {
   background: transparent;
   overflow: hidden;
 }
 
-#mini { height: 100vh; padding: 6px; }
+#mini { height: 100vh; padding: 0; }
 
 .mini-card {
   height: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: var(--shadow-lg);
-  padding: 8px 10px;
+  border-radius: 10px;
+  box-shadow: none;
+  padding: 6px 8px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  overflow: hidden;
 }
 
 .mini-top {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .mini-drag {
@@ -31,11 +36,11 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: 4px;
+  font-size: 11px;
   color: var(--text-weak);
   cursor: grab;
-  padding: 2px 4px;
+  padding: 1px 3px;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -57,13 +62,13 @@
 /* Badge status printer di widget: hijau/kuning/merah/abu-abu. */
 .mini-status {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.04em;
-  padding: 3px 8px;
+  padding: 2px 6px;
   border-radius: 999px;
   white-space: nowrap;
-  max-width: 140px;
+  max-width: 90px;
   overflow: hidden;
   text-overflow: ellipsis;
   user-select: none;
@@ -79,36 +84,36 @@
   background: transparent;
   color: var(--text-weak);
   border-radius: 6px;
-  padding: 3px;
+  padding: 2px;
   cursor: pointer;
   display: grid;
   place-items: center;
 }
 .mini-icon-btn:hover { background: var(--surface-2); color: var(--text); }
 
+/* Sebaris 4 ikon — ramping, tidak menutupi layar bawah. */
 .mini-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   flex: 1;
+  min-height: 0;
 }
 
 .mini-btn {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-weight: 650;
-  font-size: 13px;
   cursor: pointer;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  min-height: 0;
+  min-height: 44px;
+  padding: 0;
 }
+/* Ikon Feed mundur dibalik agar beda visual dengan Feed maju. */
+.mini-btn.flip-y svg { transform: scaleY(-1); }
 .mini-btn:hover { filter: brightness(0.96); }
 .mini-btn:active { transform: scale(0.97); }
 .mini-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
-.mini-btn small { font-size: 10px; font-weight: 500; opacity: 0.8; }

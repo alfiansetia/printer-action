@@ -89,6 +89,48 @@ export function renderSettings(root: HTMLElement): () => void {
   miniBtn.textContent = s.miniVisible ? "Tutup widget melayang" : "Buka widget melayang";
   miniBtn.addEventListener("click", () => void store.setMini(!store.get().miniVisible));
   root.appendChild(miniBtn);
+
+  // --- Ukuran widget melayang ---
+  root.appendChild(sectionHeader("expand", "Ukuran widget melayang"));
+  const scaleInfo = el("div", { class: "small weak" });
+  scaleInfo.textContent =
+    "Atur besar-kecil widget (tersimpan, berlaku setelah restart juga). Tepi widget juga bisa di-drag manual untuk resize.";
+  root.appendChild(scaleInfo);
+  const presetRow = el("div", { class: "btn-row" });
+  const presets: { label: string; scale: number }[] = [
+    { label: "Mini", scale: 0.65 },
+    { label: "Kecil", scale: 0.8 },
+    { label: "Normal", scale: 1 },
+    { label: "Besar", scale: 1.3 },
+  ];
+  for (const p of presets) {
+    const b = el("button", { class: "btn" }) as HTMLButtonElement;
+    const cur = store.get().miniScale;
+    b.textContent = Math.abs(cur - p.scale) < 0.01 ? `● ${p.label}` : p.label;
+    b.title = `${Math.round(p.scale * 100)}%`;
+    b.addEventListener("click", () => void store.setMiniScale(p.scale));
+    presetRow.appendChild(b);
+  }
+  root.appendChild(presetRow);
+  const sliderRow = el("div", { class: "field-row" });
+  const sliderLab = el("label", {});
+  const sliderVal = el("span", { class: "small weak" });
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.min = "60";
+  slider.max = "160";
+  slider.step = "5";
+  slider.value = String(Math.round(store.get().miniScale * 100));
+  slider.setAttribute("aria-label", "Skala widget (%)");
+  const paintSlider = (): void => {
+    sliderVal.textContent = `${slider.value}%`;
+    sliderLab.textContent = "Skala custom:";
+  };
+  paintSlider();
+  slider.addEventListener("input", paintSlider);
+  slider.addEventListener("change", () => void store.setMiniScale(Number(slider.value) / 100));
+  sliderRow.append(sliderLab, slider, sliderVal);
+  root.appendChild(sliderRow);
   root.appendChild(el("hr", { class: "hr" }));
 
   // Versi aplikasi (dari tauri.conf.json).

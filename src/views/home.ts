@@ -151,7 +151,8 @@ function actionsGrid(): HTMLElement {
   const defs: { icon: "up" | "down" | "eject"; label: string; hint: string; act: PaperAction }[] = [
     { icon: "up", label: "Maju 1 baris", hint: "LF  (Ctrl+Alt+Up)", act: "fwd_line" },
     { icon: "down", label: "Mundur 1 baris", hint: "ESC j  (Ctrl+Alt+Down)", act: "rev_line" },
-    { icon: "eject", label: "Form Feed", hint: "Eject  (Ctrl+Alt+Right)", act: "ff" },
+    { icon: "eject", label: "Feed maju", hint: "FF 1 hl  (Ctrl+Alt+Right)", act: "ff" },
+    { icon: "eject", label: "Feed mundur", hint: "66× ESC j  (Ctrl+Alt+Left)", act: "rev_ff" },
   ];
   for (const d of defs) row.appendChild(bigButton(d));
   move.appendChild(row);
@@ -242,7 +243,8 @@ export function renderHome(root: HTMLElement): () => void {
 
   const foot = el("div", { class: "small weak home-foot" });
   foot.textContent =
-    "LX-310: Mundur (ESC j) hanya jalan di mode Tractor, tidak di mode Friction (batasan firmware Epson). Riwayat: %TEMP%\\printer-action.log";
+    "LX-310: Mundur (ESC j) hanya jalan di mode Tractor, tidak di mode Friction (batasan firmware Epson). " +
+    "Feed mundur = mundur 1 halaman ≈ 66 baris (11 inch). Riwayat: %TEMP%\\printer-action.log";
   root.append(foot);
 
   // Pantau status live: kunci/buka tombol saat printer offline ↔ READY.
