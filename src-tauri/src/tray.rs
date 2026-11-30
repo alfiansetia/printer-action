@@ -48,11 +48,11 @@ pub fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
-    let ff = MenuItem::with_id(app, ID_FF, "Feed maju 1 halaman (FF)", true, None::<&str>)?;
+    let ff = MenuItem::with_id(app, ID_FF, "Eject 1 halaman (FF)", true, None::<&str>)?;
     let rff = MenuItem::with_id(
         app,
         ID_RFF,
-        "Feed mundur 1 halaman",
+        "Mundur N baris",
         true,
         None::<&str>,
     )?;
@@ -104,7 +104,7 @@ fn handle_menu(app: &AppHandle, id: &str) {
             let action = match id {
                 ID_FWD => "fwd_line",
                 ID_REV => "rev_line",
-                ID_RFF => "rev_ff",
+                ID_RFF => "rev_n",
                 _ => "ff",
             };
             let st = app.state::<AppState>();

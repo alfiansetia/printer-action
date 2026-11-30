@@ -28,6 +28,7 @@ export interface StoreState {
   hotkeys: HotkeyDto[];
   miniVisible: boolean;
   miniScale: number;
+  feedMm: number;
   status: StatusMsg | null;
   loading: boolean;
 }
@@ -43,6 +44,7 @@ const initial: StoreState = {
   hotkeys: [],
   miniVisible: false,
   miniScale: 1,
+  feedMm: 140,
   status: null,
   loading: true,
 };
@@ -87,6 +89,7 @@ class Store {
         hotkeys: ui.hotkeys,
         miniVisible: ui.miniVisible,
         miniScale: ui.miniScale ?? 1,
+        feedMm: ui.feedMm ?? 140,
         loading: false,
       });
     } catch (e) {
@@ -186,6 +189,11 @@ class Store {
   async setMiniScale(scale: number): Promise<void> {
     const v = await api.setMiniScale(scale);
     this.set({ miniScale: v });
+  }
+
+  async setFeedMm(feedMm: number): Promise<void> {
+    const v = await api.setFeedMm(feedMm);
+    this.set({ feedMm: v });
   }
 
   async setMini(visible: boolean): Promise<void> {

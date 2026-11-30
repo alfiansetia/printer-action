@@ -7,8 +7,50 @@ mod printer;
 mod state;
 mod tray;
 
+use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+/// Status tahan-tombol per hotkey: (masih_ditekan, terakhir_dieksekusi).
+/// OS mengirim Pressed berulang saat tombol DITAHAN (key-repeat) — tanpa
+/// ini, menahan Ctrl+Alt+Right berarti FF dikirim berkali-kali sampai
+/// kertas habis. Aturan: abaikan Pressed berulang selagi belum ada Released.
+static HOTKEY_HELD: Mutex<Option<HashMap<String, (bool, Instant)>>> = Mutex::new(None);
+
+/// true bila Pressed ini eksekusi baru (bukan ulangan karena ditahan).
+fn hotkey_press_is_fresh(action: &str) -> bool {
+    use std::collections::hash_map::Entry;
+    let now = Instant::now();
+    let mut guard = HOTKEY_HELD.lock().unwrap();
+    let map = guard.get_or_insert_with(HashMap::new);
+    match map.entry(action.to_string()) {
+        Entry::Occupied(mut e) => {
+            let (held, last) = e.get_mut();
+            // Masih ditahan + belum 2 dtk sejak eksekusi terakhir → ulangan OS, abaikan.
+            if *held && now.duration_since(*last) < Duration::from_secs(2) {
+                return false;
+            }
+            *held = true;
+            *last = now;
+            true
+        }
+        Entry::Vacant(e) => {
+            e.insert((true, now));
+            true
+        }
+    }
+}
+
+fn hotkey_released(action: &str) {
+    if let Some(map) = HOTKEY_HELD.lock().unwrap().as_mut() {
+        if let Some((held, _)) = map.get_mut(action) {
+            *held = false;
+        }
+    }
+}
 
 /// Eksekusi aksi kertas dari hotkey global (headless-safe).
 fn paper_hotkey(app: &AppHandle, action: &str) {
@@ -31,17 +73,22 @@ fn paper_hotkey(app: &AppHandle, action: &str) {
 fn register_hotkeys(app: &AppHandle) {
     let gs = app.global_shortcut();
     // Aksi kertas: handler per-shortcut (tanpa pencocokan string).
+    // rev halaman-penuh dihapus (bablas/copot di tractor) → Left = Mundur N baris.
     let pairs = [
         ("ctrl+alt+ArrowUp", "fwd_line"),
         ("ctrl+alt+ArrowDown", "rev_line"),
         ("ctrl+alt+ArrowRight", "ff"),
-        ("ctrl+alt+ArrowLeft", "rev_ff"),
+        ("ctrl+alt+ArrowLeft", "rev_n"),
     ];
     for (shortcut, action) in pairs {
         let action = action.to_string();
         if let Err(e) = gs.on_shortcut(shortcut, move |app, _s, e| {
             if e.state == ShortcutState::Pressed {
-                paper_hotkey(app, &action);
+                if hotkey_press_is_fresh(&action) {
+                    paper_hotkey(app, &action);
+                }
+            } else {
+                hotkey_released(&action);
             }
         }) {
             commands::push_log(&format!("[hotkey] daftar {shortcut} gagal: {e}"));
@@ -49,14 +96,22 @@ fn register_hotkeys(app: &AppHandle) {
     }
     if let Err(e) = gs.on_shortcut("ctrl+alt+KeyH", |app, _s, e| {
         if e.state == ShortcutState::Pressed {
-            tray::toggle_main(app);
+            if hotkey_press_is_fresh("toggle_main") {
+                tray::toggle_main(app);
+            }
+        } else {
+            hotkey_released("toggle_main");
         }
     }) {
         commands::push_log(&format!("[hotkey] daftar ctrl+alt+KeyH gagal: {e}"));
     }
     if let Err(e) = gs.on_shortcut("ctrl+alt+KeyM", |app, _s, e| {
         if e.state == ShortcutState::Pressed {
-            tray::toggle_mini(app);
+            if hotkey_press_is_fresh("toggle_mini") {
+                tray::toggle_mini(app);
+            }
+        } else {
+            hotkey_released("toggle_mini");
         }
     }) {
         commands::push_log(&format!("[hotkey] daftar ctrl+alt+KeyM gagal: {e}"));
@@ -92,6 +147,7 @@ pub fn run() {
             commands::set_n_lines,
             commands::set_hotkey_enabled,
             commands::set_mini_scale,
+            commands::set_feed_mm,
             commands::paper,
             commands::auto_select,
             commands::get_log,

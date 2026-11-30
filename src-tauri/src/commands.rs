@@ -50,6 +50,7 @@ pub struct UiState {
     pub hotkeys: Vec<HotkeyDto>,
     pub mini_visible: bool,
     pub mini_scale: f32,
+    pub feed_mm: f32,
 }
 
 #[derive(Clone, Serialize)]
@@ -64,8 +65,8 @@ pub struct PaperResult {
 pub const HOTKEYS: [(&str, &str); 6] = [
     ("Ctrl+Alt+Up", "Maju 1 baris"),
     ("Ctrl+Alt+Down", "Mundur 1 baris"),
-    ("Ctrl+Alt+Right", "Feed maju 1 halaman (FF)"),
-    ("Ctrl+Alt+Left", "Feed mundur 1 halaman"),
+    ("Ctrl+Alt+Right", "Eject 1 halaman (FF)"),
+    ("Ctrl+Alt+Left", "Mundur N baris"),
     ("Ctrl+Alt+H", "Tampil / sembunyi"),
     ("Ctrl+Alt+M", "Widget melayang / jendela"),
 ];
@@ -162,6 +163,7 @@ pub fn get_ui_state(app: AppHandle, state: State<AppState>) -> UiState {
             .collect(),
         mini_visible: is_mini_visible(&app),
         mini_scale: inner.mini_scale,
+        feed_mm: inner.feed_mm,
     }
 }
 
@@ -207,6 +209,17 @@ pub fn set_hotkey_enabled(state: State<AppState>, enabled: bool) {
     AppState::save_settings(&inner);
 }
 
+/// Jarak feed custom (10–400 mm) untuk tombol feed widget/Beranda.
+/// Default 140 ≈ 1/2 kwarto (cetak setengah → sobek → mundurkan pakai lagi).
+#[tauri::command]
+pub fn set_feed_mm(state: State<AppState>, feed_mm: f32) -> f32 {
+    let v = feed_mm.clamp(10.0, 400.0);
+    let mut inner = state.inner.lock().unwrap();
+    inner.feed_mm = v;
+    AppState::save_settings(&inner);
+    v
+}
+
 /// Skala widget melayang (0.6–1.6). Disimpan + window mini di-resize
 /// + emit `mini-scale` agar widget menerapkan zoom CSS seketika.
 #[tauri::command]
@@ -223,16 +236,23 @@ pub fn set_mini_scale(app: AppHandle, state: State<AppState>, scale: f32) -> f32
 }
 
 /// Jalankan aksi kertas memakai pilihan backend (headless-safe).
-/// action: fwd_line | rev_line | ff | rev_ff | fwd_mm | rev_mm | fwd_n | rev_n
+/// action: fwd_line | rev_line | ff | fwd_mm | rev_mm | fwd_n | rev_n | fwd_feed | rev_feed
+/// (`*_feed` memakai jarak feed_mm custom; rev halaman-penuh tetap TIDAK
+/// disediakan karena menarik kertas tractor sampai copot).
 #[tauri::command]
 pub fn paper(
     app: AppHandle,
     state: State<AppState>,
     action: String,
 ) -> Result<PaperResult, String> {
-    let (name, mm, n) = {
+    let (name, mm, n, feed_mm) = {
         let inner = state.inner.lock().unwrap();
-        (AppState::printer_name(&inner), inner.mm, inner.n_lines)
+        (
+            AppState::printer_name(&inner),
+            inner.mm,
+            inner.n_lines,
+            inner.feed_mm,
+        )
     };
     if name.trim().is_empty() {
         return Err("Pilih / isi nama printer dulu.".to_string());
@@ -257,11 +277,7 @@ pub fn paper(
             printer::cmd_reverse_line(),
             "Mundur-1-baris (ESC j 36)".to_string(),
         ),
-        "ff" => (printer::cmd_form_feed(), "Feed-Maju-1-halaman (FF)".to_string()),
-        "rev_ff" => (
-            printer::cmd_reverse_form_feed(),
-            format!("Feed-Mundur-1-halaman ({}x ESC j)", printer::LINES_PER_FORM),
-        ),
+        "ff" => (printer::cmd_form_feed(), "Eject-1-halaman (FF)".to_string()),
         "fwd_mm" => (
             printer::build_forward_mm(mm),
             format!("Maju-{mm:.1}mm"),
@@ -277,6 +293,14 @@ pub fn paper(
         "rev_n" => (
             printer::cmd_reverse_lines(n),
             format!("Mundur-{n}-baris"),
+        ),
+        "fwd_feed" => (
+            printer::build_forward_mm(feed_mm),
+            format!("Feed-maju-{feed_mm:.0}mm"),
+        ),
+        "rev_feed" => (
+            printer::build_reverse_mm(feed_mm),
+            format!("Feed-mundur-{feed_mm:.0}mm"),
         ),
         other => return Err(format!("Aksi tidak dikenal: {other}")),
     };

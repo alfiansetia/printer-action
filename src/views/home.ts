@@ -148,13 +148,18 @@ function actionsGrid(): HTMLElement {
   move.innerHTML = `<h2></h2>`;
   (move.querySelector("h2") as HTMLElement).innerHTML = `${icon("up", 16)}<span>Gerak kertas</span>`;
   const row = el("div", { class: "btn-row" });
-  const defs: { icon: "up" | "down" | "eject"; label: string; hint: string; act: PaperAction }[] = [
+  // Hanya langkah kecil + eject maju. Mundur halaman-penuh dihapus:
+  // bablas & mencopot kertas tractor (batasan fisik, bukan bug).
+  const defs: { icon: "up" | "down" | "eject"; label: string; hint: string; act: PaperAction; warn?: string }[] = [
     { icon: "up", label: "Maju 1 baris", hint: "LF  (Ctrl+Alt+Up)", act: "fwd_line" },
     { icon: "down", label: "Mundur 1 baris", hint: "ESC j  (Ctrl+Alt+Down)", act: "rev_line" },
-    { icon: "eject", label: "Feed maju", hint: "FF 1 hl  (Ctrl+Alt+Right)", act: "ff" },
-    { icon: "eject", label: "Feed mundur", hint: "66× ESC j  (Ctrl+Alt+Left)", act: "rev_ff" },
+    { icon: "eject", label: "Eject 1 halaman", hint: "FF  (Ctrl+Alt+Right)", act: "ff", warn: "Eject 1 halaman penuh (panjang ikut setting printer) — jangan dipakai untuk alignment" },
   ];
-  for (const d of defs) row.appendChild(bigButton(d));
+  for (const d of defs) {
+    const b = bigButton(d);
+    if (d.warn && !b.disabled) b.title = d.warn;
+    row.appendChild(b);
+  }
   move.appendChild(row);
   grid.appendChild(move);
 
@@ -205,6 +210,34 @@ function actionsGrid(): HTMLElement {
   ml.appendChild(mlBtns);
   grid.appendChild(ml);
 
+  // Feed custom: jarak sekali-tekan untuk alur 1/2 halaman
+  // (cetak setengah → sobek → mundurkan pakai lagi). Tombol yang sama
+  // ada di widget. Default 140mm ≈ 1/2 kwarto.
+  const feed = el("section", { class: "card home-card home-span" });
+  (feed as HTMLElement).innerHTML = `<h2></h2>`;
+  (feed.querySelector("h2") as HTMLElement).innerHTML = `${icon("eject", 16)}<span>Feed custom (1/2 halaman)</span>`;
+  const feedRow = el("div", { class: "btn-row" });
+  const feedInp = document.createElement("input");
+  feedInp.type = "number";
+  feedInp.min = "10";
+  feedInp.max = "400";
+  feedInp.step = "5";
+  feedInp.value = String(s.feedMm);
+  feedInp.className = "home-num";
+  feedInp.setAttribute("aria-label", "Jarak feed (mm)");
+  feedInp.addEventListener("change", () => void store.setFeedMm(Number(feedInp.value)));
+  feedRow.appendChild(feedInp);
+  const feedSteps = el("span", { class: "home-step" });
+  feedSteps.textContent = `mm  •  ≈ ${(s.feedMm / 4.233).toFixed(0)} baris  •  dipakai tombol feed widget`;
+  feed.append(feedRow, feedSteps);
+  const feedBtns = el("div", { class: "btn-row" });
+  feedBtns.append(
+    bigButton({ icon: "up", label: `Maju ${s.feedMm} mm`, hint: "feed custom", act: "fwd_feed" }),
+    bigButton({ icon: "down", label: `Mundur ${s.feedMm} mm`, hint: "1/2 halaman", act: "rev_feed" }),
+  );
+  feed.appendChild(feedBtns);
+  grid.appendChild(feed);
+
   return grid;
 }
 
@@ -244,7 +277,8 @@ export function renderHome(root: HTMLElement): () => void {
   const foot = el("div", { class: "small weak home-foot" });
   foot.textContent =
     "LX-310: Mundur (ESC j) hanya jalan di mode Tractor, tidak di mode Friction (batasan firmware Epson). " +
-    "Feed mundur = mundur 1 halaman ≈ 66 baris (11 inch). Riwayat: %TEMP%\\printer-action.log";
+    "Untuk alignment pakai 1 baris / N baris / mm saja — jangan mundur jauh, kertas tractor bisa copot. " +
+    "Eject (FF) selalu 1 halaman penuh ikut setting printer. Riwayat: %TEMP%\\printer-action.log";
   root.append(foot);
 
   // Pantau status live: kunci/buka tombol saat printer offline ↔ READY.

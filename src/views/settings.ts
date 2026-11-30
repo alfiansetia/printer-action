@@ -90,6 +90,27 @@ export function renderSettings(root: HTMLElement): () => void {
   miniBtn.addEventListener("click", () => void store.setMini(!store.get().miniVisible));
   root.appendChild(miniBtn);
 
+  // --- Feed custom (1/2 halaman) ---
+  root.appendChild(sectionHeader("eject", "Feed custom"));
+  const feedInfo = el("div", { class: "small weak" });
+  feedInfo.textContent =
+    "Jarak sekali-tekan tombol feed di widget & Beranda. Default 140mm ≈ 1/2 kwarto (cetak setengah → sobek → mundurkan pakai lagi).";
+  root.appendChild(feedInfo);
+  const feedRow = el("div", { class: "field-row" });
+  const feedLab = el("label", {});
+  feedLab.textContent = "Jarak feed (mm):";
+  const feedInp = document.createElement("input");
+  feedInp.type = "number";
+  feedInp.min = "10";
+  feedInp.max = "400";
+  feedInp.step = "5";
+  feedInp.value = String(store.get().feedMm);
+  feedInp.className = "home-num";
+  feedInp.addEventListener("change", () => void store.setFeedMm(Number(feedInp.value)));
+  feedRow.append(feedLab, feedInp);
+  root.appendChild(feedRow);
+  root.appendChild(el("hr", { class: "hr" }));
+
   // --- Ukuran widget melayang ---
   root.appendChild(sectionHeader("expand", "Ukuran widget melayang"));
   const scaleInfo = el("div", { class: "small weak" });

@@ -58,17 +58,10 @@ pub fn cmd_reverse_line() -> Vec<u8> {
     vec![ESC, 0x6A, STEPS_PER_LINE]
 }
 
-/// Panjang 1 halaman untuk Feed Mundur (reverse FF): 66 baris = 11 inch
-/// pada 6 lpi (kertas continuous form standar). Printer ESC/P tidak punya
-/// perintah "reverse FF", jadi ditiru dengan 66x ESC j.
-pub const LINES_PER_FORM: u32 = 66;
-
-/// Mundur 1 halaman (tandingan FF maju). Dipakai aksi `rev_ff`.
-pub fn cmd_reverse_form_feed() -> Vec<u8> {
-    cmd_reverse_lines(LINES_PER_FORM)
-}
-
 /// Nx mundur 1 baris, digabung dalam 1 job.
+/// CATATAN: jangan panggil dengan N besar (mis. 66) di kertas tractor /
+/// continuous — mundur jauh bisa menarik kertas lepas dari gigi tractor.
+/// Untuk alignment pakai N kecil (1–5) atau presisi mm.
 pub fn cmd_reverse_lines(n: u32) -> Vec<u8> {
     let n = n.clamp(1, 500);
     let mut out = Vec::with_capacity(n as usize * 3);
@@ -497,11 +490,10 @@ mod tests {
     }
 
     #[test]
-    fn reverse_form_feed_is_66_lines() {
-        // 66 baris x 3 byte = 198 byte, tiap perintah ESC j 36.
-        let b = cmd_reverse_form_feed();
-        assert_eq!(b.len(), (LINES_PER_FORM as usize) * 3);
-        assert_eq!(b.len() % 3, 0);
+    fn reverse_lines_shape() {
+        // 3 baris x 3 byte = 9 byte, tiap perintah ESC j 36.
+        let b = cmd_reverse_lines(3);
+        assert_eq!(b.len(), 9);
         for chunk in b.chunks(3) {
             assert_eq!(chunk, &[ESC, 0x6A, STEPS_PER_LINE]);
         }

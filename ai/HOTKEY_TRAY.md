@@ -6,7 +6,8 @@
 |---|---|---|
 | `Ctrl+Alt+Up` | Maju 1 baris (LF) | via `HotkeyAction::ForwardLine` |
 | `Ctrl+Alt+Down` | Mundur 1 baris (ESC j 36) | `HotkeyAction::ReverseLine` |
-| `Ctrl+Alt+Right` | Form Feed (FF) | `HotkeyAction::FormFeed` |
+| `Ctrl+Alt+Right` | Eject 1 halaman (FF) | sekali tekan = 1x kirim (tahan = diabaikan, anti-bablas) |
+| `Ctrl+Alt+Left` | Mundur N baris | ikut setting Multi-baris; revers halaman-penuh dihapus (copot di tractor) |
 | `Ctrl+Alt+H` | Tampil / sembunyi window utama | `HotkeyAction::ToggleWindow` |
 | `Ctrl+Alt+M` | Widget melayang / jendela penuh | `HotkeyAction::ToggleMini` |
 

@@ -109,22 +109,22 @@ export function renderMini(mount: HTMLElement): () => void {
   top.appendChild(mkIcon("minus", "Sembunyi ke tray", () => void api.setMini(false)));
   card.appendChild(top);
 
-  // 4 tombol ikon saja (tanpa label teks) agar widget ramping.
+  // 4 tombol ikon: 1 baris + feed custom (jarak ikut setting Feed custom,
+  // default 140mm ≈ 1/2 kwarto untuk alur cetak-setengah → sobek → mundurkan).
   // Default terkunci sampai polling pertama memastikan printer READY
-  // (jangan bisa dipencet saat offline). Tooltip menjelaskan tiap aksi.
+  // (jangan bisa dipencet saat offline).
   const actions = el("div", { class: "mini-actions" });
-  const defs: { icon: IconName; tip: string; act: PaperAction; flip?: boolean }[] = [
-    { icon: "up", tip: "Maju 1 baris (LF)", act: "fwd_line" },
-    { icon: "down", tip: "Mundur 1 baris (ESC j)", act: "rev_line" },
-    { icon: "eject", tip: "Feed maju 1 halaman (FF)", act: "ff" },
-    { icon: "eject", tip: "Feed mundur 1 halaman (66× ESC j)", act: "rev_ff", flip: true },
+  const defs: { icon: IconName; tip: (feedMm: number) => string; act: PaperAction; flip?: boolean }[] = [
+    { icon: "up", tip: () => "Maju 1 baris (LF)", act: "fwd_line" },
+    { icon: "down", tip: () => "Mundur 1 baris (ESC j)", act: "rev_line" },
+    { icon: "eject", tip: (m) => `Maju ${m} mm (feed custom)`, act: "fwd_feed" },
+    { icon: "eject", tip: (m) => `Mundur ${m} mm (pakai lagi 1/2-nya)`, act: "rev_feed", flip: true },
   ];
   const btns: HTMLButtonElement[] = [];
   for (const d of defs) {
     const b = el("button", {
       class: "mini-btn" + (d.flip ? " flip-y" : ""),
-      title: d.tip,
-      "aria-label": d.tip,
+      "aria-label": d.tip(3),
     }) as HTMLButtonElement;
     b.innerHTML = icon(d.icon, 20);
     b.disabled = true;
@@ -165,9 +165,12 @@ export function renderMini(mount: HTMLElement): () => void {
         }
       }
       const can = canPrintTarget(sel, printers);
+      const feedMm = ui.feedMm ?? 140;
       for (let i = 0; i < btns.length; i++) {
         btns[i].disabled = !can;
-        btns[i].title = can ? defs[i].tip : `Terkunci: printer offline / belum dipilih — ${defs[i].tip}`;
+        const tip = defs[i].tip(feedMm);
+        btns[i].title = can ? tip : `Terkunci: printer offline / belum dipilih — ${tip}`;
+        btns[i].setAttribute("aria-label", tip);
       }
     } catch {
       /* biarkan kunci; coba lagi interval berikut */

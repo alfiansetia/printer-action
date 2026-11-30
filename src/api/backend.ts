@@ -35,6 +35,7 @@ export interface UiState {
   hotkeys: HotkeyDto[];
   miniVisible: boolean;
   miniScale: number;
+  feedMm: number;
 }
 
 export interface PaperResult {
@@ -48,11 +49,12 @@ export type PaperAction =
   | "fwd_line"
   | "rev_line"
   | "ff"
-  | "rev_ff"
   | "fwd_mm"
   | "rev_mm"
   | "fwd_n"
-  | "rev_n";
+  | "rev_n"
+  | "fwd_feed"
+  | "rev_feed";
 
 export function selKind(sel: Selection): "named" | "manual" | "none" {
   if (sel === "none") return "none";
@@ -101,6 +103,9 @@ export const api = {
   },
   setMiniScale(scale: number): Promise<number> {
     return invoke("set_mini_scale", { scale });
+  },
+  setFeedMm(feedMm: number): Promise<number> {
+    return invoke("set_feed_mm", { feedMm });
   },
   paper(action: PaperAction): Promise<PaperResult> {
     return invoke("paper", { action });

@@ -9,12 +9,13 @@ Frontend tidak boleh mengakses printer/OS langsung — semua lewat bridge
 | Command | Args | Return | Keterangan |
 |---|---|---|---|
 | `list_printers` | — | `PrinterDto[]` | EnumPrinters level 2 + refresh angka live |
-| `get_ui_state` | — | `UiState` | selection, mm, nLines, hotkeyEnabled, hotkeys, miniVisible, miniScale |
+| `get_ui_state` | — | `UiState` | selection, mm, nLines, hotkeyEnabled, hotkeys, miniVisible, miniScale, feedMm |
 | `set_selection` | `kind: "named"\|"manual"\|"none"`, `name: string` | `UiState` | sekaligus refresh tray |
 | `set_mm` | `mm: number` | — | clamp 0.5–200 |
 | `set_n_lines` | `n: number` | — | clamp 1–200 |
 | `set_hotkey_enabled` | `enabled: boolean` | — | gate hotkey global |
 | `set_mini_scale` | `scale: number` | `number` (clamp 0.6–1.6) | skala widget: simpan + resize window + emit `mini-scale` |
+| `set_feed_mm` | `feedMm: number` | `number` (clamp 10–400) | jarak feed custom widget/Beranda (default 140 ≈ 1/2 kwarto) |
 | `paper` | `action: PaperAction` | `PaperResult` | pakai selection backend (headless-safe); ditolak bila printer tak READY |
 | `auto_select` | — | `UiState` | pilih otomatis sekali (dot-matrix → default → pertama) |
 | `get_log` | — | `string` | 500 baris terakhir, urutan lama→baru |
@@ -22,8 +23,9 @@ Frontend tidak boleh mengakses printer/OS langsung — semua lewat bridge
 | `show_main` | — | — | tampilkan jendela penuh (mini tidak diubah) |
 | `set_mini` | `visible: boolean` | — | tampil/sembunyi widget + emit `mini-changed` |
 
-`PaperAction = fwd_line | rev_line | ff | rev_ff | fwd_mm | rev_mm | fwd_n | rev_n`
-(`rev_ff` = Feed mundur 1 halaman ≈ 66× `ESC j 36`, tandingan `FF` maju.)
+`PaperAction = fwd_line | rev_line | ff | fwd_mm | rev_mm | fwd_n | rev_n | fwd_feed | rev_feed`
+(`ff` = Eject 1 halaman penuh; `*_feed` = maju/mundur sejauh `feedMm` custom.
+Tidak ada mundur-halaman-penuh — dihapus karena menarik kertas tractor sampai copot.)
 
 `PrinterDto`: `name, port, driver, statusText, detailLine, debugLine,
 jobs, kind (ready|busy|paused|offline|paper|error), isReady, isDefault`

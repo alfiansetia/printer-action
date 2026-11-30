@@ -24,6 +24,9 @@ pub struct StateInner {
     pub hotkey_enabled: bool,
     /// Skala widget melayang (1.0 = normal). Diatur di Pengaturan.
     pub mini_scale: f32,
+    /// Jarak feed custom (mm) untuk tombol feed widget/Beranda.
+    /// Default 140 ≈ 1/2 kwarto: cetak setengah → sobek → mundurkan pakai lagi.
+    pub feed_mm: f32,
 }
 
 impl Default for StateInner {
@@ -34,6 +37,7 @@ impl Default for StateInner {
             n_lines: 3,
             hotkey_enabled: true,
             mini_scale: 1.0,
+            feed_mm: 140.0,
         }
     }
 }
@@ -93,6 +97,12 @@ impl AppState {
                 } else {
                     1.0
                 };
+                // File lama (sebelum ada feed_mm) → 0 → default 1/2 kwarto.
+                v.feed_mm = if v.feed_mm.is_finite() && v.feed_mm > 0.0 {
+                    v.feed_mm.clamp(10.0, 400.0)
+                } else {
+                    140.0
+                };
                 v
             }
             None => StateInner::default(),
@@ -132,6 +142,7 @@ mod tests {
             n_lines: 0,
             hotkey_enabled: false,
             mini_scale: 9.0, // di luar rentang → dijepit ke 1.6
+            feed_mm: 999.0, // di luar rentang → dijepit ke 400
         };
         AppState::save_settings(&src);
         let back = AppState::load_settings();
@@ -140,6 +151,7 @@ mod tests {
         assert_eq!(back.n_lines, 1);
         assert!(!back.hotkey_enabled);
         assert_eq!(back.mini_scale, 1.6);
+        assert_eq!(back.feed_mm, 400.0);
 
         let _ = std::fs::remove_dir_all(&dir);
         std::env::remove_var("PRINTER_ACTION_SETTINGS");
@@ -153,6 +165,7 @@ mod tests {
         let back = AppState::load_settings();
         assert!(matches!(back.selection, Selection::None));
         assert_eq!(back.mm, 5.0);
+        assert_eq!(back.feed_mm, 140.0); // default 1/2 kwarto
         std::env::remove_var("PRINTER_ACTION_SETTINGS");
     }
 }
